@@ -1,0 +1,849 @@
+// Personnage 3D : grandes vues (canvas[data-hero]) et démos en boucle (canvas[data-demo]).
+// Repère : x vers l'extérieur (symétrique), y vers le haut, z vers l'avant. Sol à y = 0.
+{
+const PI = Math.PI
+
+// Pose de base. P: bassin [y, z, inclinaison, flexion du buste], H: mains, E: sens des coudes,
+// F: chevilles, K: sens des genoux, f: angle du pied, h: tête, r: mains liées au buste
+const BASE = {P: [.99, 0, 0, 0], H: [.47, .94, .08], E: [.2, 0, -1], F: [.19, .12, 0], K: [0, 0, 1], f: 0, h: 0}
+const LIE = {P: [.62, 0, -PI / 2, 0], F: [.32, .12, .42], K: [0, 1, .6], h: .15}
+const BENCH = [[.33, -.32, .5, .1, 1.15, 0], [.14, -.32, .3, .28, .9, 0]]
+const HOLD = {H: [.42, .98, .1], r: 1}
+// a: départ, b: arrivée, arc / farc: bombé du trajet des mains / pieds, eq: matériel,
+// box: [y, z, largeur, hauteur, profondeur, angle, x], v: caméra [rotation, centre y, centre z, hauteur vue]
+const EX = {
+bench: {a: {...LIE, H: [.55, 1.35, -.68], E: [1, -.6, .2]}, b: {H: [.55, .95, -.55]}, eq: 'bar', box: BENCH, v: [.95, .75, -.45, 2.3]},
+incl: {a: {...LIE, P: [.62, 0, -1.05, 0], H: [.42, 1.68, -.56], E: [1, -.6, 0]}, b: {H: [.7, 1.16, -.42]}, eq: 'db', box: [[.6, -.65, .5, 1, .1, -1.05], [.33, .02, .5, .1, .45, 0], [.14, -.2, .3, .28, .5, 0]], v: [1, .95, -.3, 2.5]},
+dips: {a: {P: [1.24, 0, .05, 0], H: [.55, 1.2, .05], E: [.15, 0, -1], F: [.15, .62, -.35], f: .9}, b: {P: [.92, -.05, .25, 0], F: [.15, .3, -.42]}, box: [[1.1, 0, .07, .07, 1.1, 0, .55], [.54, .5, .07, 1.08, .07, 0, .55], [.54, -.5, .07, 1.08, .07, 0, .55]], v: [.75, 1.3, 0, 3.2]},
+rope: {a: {P: [.98, 0, .08, 0], H: [.2, 1.42, .32]}, b: {H: [.36, .94, .16]}, arc: [0, 0, .1], cab: [0, 3.4, .75], v: [.8, 1.4, 0, 3.1]},
+skull: {a: {...LIE, H: [.28, 1.34, -.72], E: [.2, .6, 1]}, b: {H: [.28, 1.13, -1.06]}, arc: [0, .06, 0], eq: 'bar', box: BENCH, v: [1.1, .75, -.5, 2.3]},
+squat: {a: {H: [.6, 1.78, -.27], E: [.3, -1, -.3], F: [.26, .12, 0], K: [.25, 0, 1], r: 1}, b: {P: [.56, -.36, .55, 0], h: -.35}, eq: 'bar', v: [.75, 1.25, 0, 3.2]},
+press: {a: {...HOLD, P: [.6, 0, -.9, 0], F: [.2, .92, .34], K: [.1, 1, -1], f: -2.36, h: .3}, b: {F: [.2, 1.14, .56]}, eq: 'sled', box: [[.7, -.62, .55, 1.1, .1, -.9], [.29, .05, .55, .1, .5, 0], [.12, -.15, .4, .24, .7, 0]], v: [1.2, .85, -.1, 2.5]},
+rdl: {a: {H: [.42, .95, .22]}, b: {P: [.93, -.22, 1.12, 0], H: [.42, .5, .3], h: -.4}, eq: 'bar', v: [1, 1.25, .1, 3.1]},
+lext: {a: {...HOLD, P: [.85, -.1, -.15, 0], F: [.17, .43, .32], K: [0, 1, .3]}, b: {F: [.17, .88, .71], f: -1}, farc: [0, -.05, .12], eq: 'roll', ro: [.04, .13], box: [[.55, .05, .55, .1, .6, 0], [1.2, -.5, .55, .95, .1, -.15], [.25, -.1, .35, .5, .5, 0]], v: [1.1, 1.2, .1, 2.9]},
+lcurl: {a: {P: [.65, 0, PI / 2, 0], H: [.42, .3, .85], E: [1, 0, -.3], F: [.17, .68, -.83], K: [0, -1, -.2], f: 1.57, h: -.45}, b: {F: [.17, 1.05, -.42], f: 3}, farc: [0, .06, -.12], eq: 'roll', ro: [.13, -.05], box: [[.34, .32, .55, .1, 1.35, 0], [.15, .32, .35, .28, 1, 0]], v: [1.15, .75, .2, 2.4]},
+calf: {a: {P: [1.12, 0, 0, 0], H: [.5, .95, .02], F: [.17, .27, 0], f: -.3, r: 1}, b: {P: [1.3, .03, 0, 0], F: [.17, .45, .03], f: .65}, eq: 'dbz', box: [[.1, .22, .9, .2, .35, 0]], v: [.9, 1.45, 0, 3.4]},
+lat: {a: {P: [.75, 0, -.05, 0], H: [.68, 1.97, .4], E: [.6, -1, -.3], F: [.24, .12, .45], K: [.1, 1, .5]}, b: {P: [.75, 0, -.15, 0], H: [.68, 1.46, .36]}, eq: 'wide', cab: [0, 3.6, .45], box: [[.45, 0, .55, .1, .5, 0], [.2, 0, .3, .4, .3, 0]], v: [.7, 1.4, 0, 2.9]},
+row: {a: {P: [.92, -.2, .95, 0], H: [.52, .57, .34], E: [.3, 1, -.6], F: [.22, .12, 0], h: -.4}, b: {H: [.52, .92, .12]}, eq: 'bar', v: [.95, 1.1, .1, 2.8]},
+seat: {a: {P: [.6, -.2, .15, 0], H: [.13, 1.08, .52], E: [.4, -.2, -1], F: [.18, .42, .5], K: [0, 1, 0], f: -1.2}, b: {P: [.6, -.2, -.1, 0], H: [.17, .98, .14]}, cab: [0, .95, 1.5], box: [[.29, -.2, .5, .1, .75, 0], [.12, -.2, .3, .24, .5, 0], [.42, .68, .7, .42, .06, -.35], [.5, 1.5, .3, 1, .12, 0]], v: [1.1, 1, .3, 2.8]},
+face: {a: {H: [.14, 1.8, .72], E: [1, .1, -.5]}, b: {H: [.52, 1.98, .28]}, cab: [0, 1.95, 1.5], box: [[1, 1.55, .25, 2.1, .12, 0]], v: [.85, 1.35, .35, 3.1]},
+curl: {a: {H: [.42, .93, .14]}, b: {H: [.42, 1.5, .33]}, arc: [0, 0, .17], eq: 'bar', v: [.6, 1.4, 0, 3.1]},
+hammer: {a: {H: [.45, .93, .1]}, b: {H: [.45, 1.5, .33]}, arc: [0, 0, .17], eq: 'dbz', v: [.7, 1.4, 0, 3.1]},
+ohp: {a: {H: [.76, 1.74, .14], E: [.4, -1, 0]}, b: {H: [.62, 2.4, .08]}, arc: [.06, 0, 0], eq: 'db', v: [.6, 1.45, 0, 3.4]},
+side: {a: {H: [.52, .94, .06], E: [0, -.3, -1]}, b: {H: [1.15, 1.66, .1]}, arc: [.14, -.05, 0], eq: 'dbz', v: [.3, 1.4, 0, 3.1]},
+rear: {a: {P: [.92, -.2, 1.05, 0], H: [.2, .54, .4], E: [0, 1, -.2], h: -.4}, b: {H: [1.12, 1.2, .34]}, arc: [.14, -.1, 0], eq: 'dbz', v: [.55, 1.05, .1, 2.8]},
+plank: {a: {P: [.38, 0, 1.39, 0], H: [.3, .1, 1], E: [0, -1, 0], F: [.15, .24, -.84], K: [0, -1, 0], f: 1.2, h: -.2}, b: {P: [.4, 0, 1.38, 0]}, box: [[.01, .1, .9, .02, 2.6, 0]], v: [1.05, .55, .2, 2.1]},
+leg: {a: {P: [.28, 0, -PI / 2, 0], H: [.52, .1, -.1], E: [1, 0, 0], F: [.12, .24, .84], K: [0, 1, -.3], f: -1.57, h: .4}, b: {P: [.31, 0, -1.65, 0], F: [.12, 1.16, .03], f: -3}, farc: [0, .2, .2], box: [[.01, -.3, .9, .02, 2.6, 0]], v: [1.1, .65, -.2, 2.1]},
+push: {a: {P: [.57, 0, 1.17, 0], H: [.55, .1, .66], E: [1, .3, -.6], F: [.15, .24, -.79], K: [0, -1, 0], f: 1.1, h: -.3}, b: {P: [.37, .03, 1.42, 0]}, box: [[.01, .1, 1.3, .02, 2.6, 0]], v: [.95, .65, .2, 2.2]},
+walk: {box: [[.21, 0, .95, .1, 2.2, -.149], [.72, .98, .06, 1.35, .06, 0, .46], [1.4, .98, .98, .16, .08, -.3]], v: [1.05, 1.45, .1, 3.3]},
+run: {v: [1, 1.4, 0, 3.2]},
+gob: {a: {H: [.1, 1.45, .38], E: [.3, -1, 0], F: [.27, .12, 0], K: [.3, 0, 1], r: 1}, b: {P: [.54, -.32, .4, 0], h: -.2}, eq: 'gob', v: [.6, 1.25, 0, 3.1]},
+dbb: {a: {...LIE, H: [.5, 1.35, -.67], E: [1, -.6, .2]}, b: {H: [.8, .98, -.56]}, arc: [.06, 0, 0], eq: 'db', box: BENCH, v: [.95, .75, -.45, 2.3]},
+chest: {a: {P: [.75, 0, -.08, 0], H: [.5, 1.3, .32], E: [1, -.4, -.5], F: [.24, .12, .45], K: [.1, 1, .5]}, b: {H: [.42, 1.36, .69]}, eq: 'grip', box: [[.45, 0, .55, .1, .5, 0], [.2, 0, .3, .4, .3, 0], [1.12, -.37, .5, 1.1, .1, -.08], [1, -.5, .12, 2, .12, 0]], v: [1, 1.15, .1, 2.8]},
+fly: {a: {P: [.97, 0, .1, 0], H: [1.04, 1.6, .2], E: [.4, -.3, -1], F: [.2, .12, 0]}, b: {H: [.1, 1.22, .66]}, arc: [.14, 0, .14], cab: [0, 2.7, -.1, 1.45], box: [[1.35, -.1, .08, 2.7, .08, 0, 1.45]], v: [.45, 1.4, 0, 3.7]},
+close: {a: {...LIE, H: [.26, 1.36, -.68], E: [.7, -.3, .7]}, b: {H: [.28, .97, -.45]}, eq: 'bar', box: BENCH, v: [.95, .75, -.45, 2.3]},
+kick: {a: {P: [.92, -.2, 1.05, 0], H: [.42, .69, .05], E: [.1, 1, -.7], F: [.2, .12, 0], h: -.4}, b: {H: [.42, .93, -.29]}, arc: [0, -.054, -.048], eq: 'dbz', v: [1.2, 1.05, .1, 2.8]},
+lunge: {a: {P: [.86, 0, 0, 0], H: [.47, .82, .04], F0: [.15, .12, .42], F1: [.15, .2, -.4], f0: 0, f1: .75}, b: {P: [.6, .02, .04, 0], H: [.47, .56, .06]}, eq: 'dbz', v: [1.15, 1.1, 0, 2.9]},
+hip: {a: {P: [.36, -.06, -1.13, 0], H: [.5, .64, .05], E: [1, .2, 0], F: [.24, .12, .5], K: [.1, 1, .3], h: .2}, b: {P: [.62, 0, -PI / 2, 0], H: [.5, .93, -.02], h: .35}, eq: 'bar', box: [[.2, -.86, 1.3, .4, .5, 0]], v: [1.1, .75, -.1, 2.5]},
+calfs: {a: {P: [.72, -.1, 0, 0], H: [.3, .93, .2], E: [.5, -.5, -1], F: [.17, .22, .36], K: [0, 1, .6], f: -.25}, b: {H: [.3, 1.05, .22], F: [.17, .35, .37], f: .5}, eq: 'roll', ro: [.6, -.06], box: [[.41, -.1, .55, .1, .5, 0], [.18, -.1, .3, .36, .3, 0], [.05, .44, .7, .1, .28, 0]], v: [1.05, .95, .05, 2.5]},
+pull: {a: {P: [1.46, 0, -.05, 0], H: [.62, 2.76, .4], E: [1, -.4, -.2], F: [.14, .68, -.15], K: [0, .1, 1], f: .9, h: -.15}, b: {P: [1.84, -.05, -.12, 0], F: [.14, 1.08, -.3]}, eq: 'wide', box: [[1.42, .4, .08, 2.84, .08, 0, .83]], v: [.75, 1.75, .1, 4.1]},
+orow: {a: {P: [.92, -.2, 1.12, 0], H0: [.45, .55, .36], H1: [.16, .66, .52], E: [.3, 1, -.6], F: [.24, .12, 0], h: -.4}, b: {H0: [.45, .98, .04]}, eq: 'dbo', box: [[.5, .62, .42, .1, .9, 0], [.23, .62, .28, .44, .6, 0]], v: [1, 1.05, .2, 2.8]},
+dbc: {a: {H: [.45, .93, .12]}, b: {H: [.45, 1.5, .33]}, arc: [0, 0, .17], eq: 'db', v: [.6, 1.4, 0, 3.1]},
+preach: {a: {P: [.72, -.22, .12, 0], H: [.3, .97, .5], E: [.1, -1, .3], F: [.28, .12, .3], K: [.3, 1, .4]}, b: {H: [.3, 1.5, .29]}, arc: [0, .02, .13], eq: 'bar', box: [[.98, .2, .7, .07, .48, .64], [.48, .3, .1, .96, .1, 0], [.42, -.22, .5, .1, .4, 0], [.2, -.22, .25, .36, .25, 0]], v: [1.05, 1.15, .1, 2.7]},
+cabc: {a: {H: [.24, .94, .26]}, b: {H: [.26, 1.5, .4]}, arc: [0, 0, .14], eq: 'grip', cab: [0, .14, 1.05], box: [[.07, 1.05, .3, .14, .3, 0]], v: [.85, 1.35, .2, 3.1]},
+sohp: {a: {P: [.75, 0, -.06, 0], H: [.74, 1.5, .14], E: [.4, -1, 0], F: [.24, .12, .45], K: [.1, 1, .5]}, b: {H: [.6, 2.14, .08]}, arc: [.06, 0, 0], eq: 'db', box: [[.45, 0, .55, .1, .5, 0], [.2, 0, .3, .4, .3, 0], [1.05, -.37, .5, 1, .1, -.06]], v: [.75, 1.25, 0, 3]},
+front: {a: {H: [.4, .94, .16]}, b: {H: [.36, 1.68, .75]}, arc: [0, -.1, .14], eq: 'db', v: [.95, 1.4, .1, 3.1]},
+rfly: {a: {H: [.12, 1.62, .72], E: [1, 0, -.4]}, b: {H: [1.1, 1.66, .14]}, arc: [.16, 0, .16], cab: [0, 1.75, .95, -1.35], box: [[1.15, .95, .08, 2.3, .08, 0, 1.35]], v: [.35, 1.4, 0, 3.6]},
+crunch: {a: {P: [.27, 0, -PI / 2, 0], H: [.2, 1.6, .36], E: [1, -.4, .2], F: [.2, .12, .6], K: [.1, 1, .2], h: .1, r: 1}, b: {P: [.27, 0, -PI / 2, .62], h: .3}, box: [[.01, -.2, .9, .02, 2.4, 0]], v: [1.1, .6, -.2, 2.1]},
+climb: {a: {P: [.57, 0, 1.17, 0], H: [.5, .1, .66], E: [1, .3, -.6], F0: [.14, .24, -.79], F1: [.14, .3, -.06], K: [0, -1, 0], f0: 1.1, f1: .6, h: -.3}, b: {F0: [.14, .3, -.06], F1: [.14, .24, -.79], f0: .6, f1: 1.1}, farc: [0, .05, 0], sp: 2, box: [[.01, .1, 1.3, .02, 2.6, 0]], v: [.95, .65, .2, 2.2]},
+// Échauffement de début de séance, sans matériel
+knee: {v: [.8, 1.35, 0, 3.2]},
+circ: {v: [.6, 1.5, 0, 3.5]},
+open: {a: {H: [1.15, 1.62, .06], E: [.2, -.5, -1]}, b: {H: [.12, 1.6, .74]}, arc: [.16, 0, .16], v: [.5, 1.4, 0, 3.2]},
+wpull: {a: {H: [.6, 2.36, .08], E: [1, -.5, 0]}, b: {H: [.68, 1.62, .1], E: [.7, -1, -.2]}, v: [.5, 1.5, 0, 3.5]},
+hinge: {a: {H: [.4, 1.06, .06], E: [1, .1, -.8], r: 1}, b: {P: [.94, -.24, 1.05, 0], h: -.35}, v: [1.1, 1.25, .05, 3]},
+air: {a: {H: [.4, .98, .2], F: [.26, .12, 0], K: [.25, 0, 1]}, b: {P: [.56, -.34, .5, 0], H: [.3, 1.22, .62], h: -.3}, v: [.8, 1.2, 0, 3.1]},
+swing: {a: {H: [.4, 1.06, .06], E: [1, .1, -.8], F: [.15, .12, 0], r: 1}, v: [1.15, 1.25, 0, 3.2]},
+wlunge: {a: {P: [.86, 0, 0, 0], H: [.4, 1.06, .06], E: [1, .1, -.8], F0: [.15, .12, .42], F1: [.15, .2, -.4], f0: 0, f1: .75, r: 1}, b: {P: [.6, .02, .04, 0]}, v: [1.15, 1.1, 0, 2.9]},
+heel: {a: {H: [.4, 1.06, .06], E: [1, .1, -.8], F: [.17, .12, 0], r: 1}, b: {P: [1.12, .03, 0, 0], F: [.17, .25, .03], f: .6}, v: [.95, 1.3, 0, 3.1]}
+}
+// Muscles colorés pendant l'exercice : principaux / ceux qui aident
+const PEC = 'pec/triceps delt', DOS = 'dos/biceps brach trap', BI = 'biceps/brach avant', JB = 'quad fess/ischio add'
+EX.drdl = {...EX.rdl, eq: 'db'}; EX.bridge = {...EX.hip, eq: undefined, a: {...EX.hip.a, H: [.42, .3, .02]}, b: {...EX.hip.b, H: [.42, .42, -.02]}}
+EX.sup = {a: {P: [.17, 0, 1.5, 0], H: [.3, .14, 1.42], E: [1, .3, 0], F: [.15, .17, -.84], K: [0, -1, 0], f: 1.5, h: -.1}, b: {P: [.17, 0, 1.5, -.28], H: [.3, .6, 1.36], F: [.16, .36, -.82], h: -.25}, box: [[.01, .1, .9, .02, 2.6, 0]], v: [1.05, .5, .1, 2.2]}
+EX.kpush = {a: {P: [.45, 0, 1.0, 0], H: [.55, .1, .62], E: [1, .3, -.6], F: [.13, .3, -.68], K: [0, -1, 0], f: 1.5, h: -.3}, b: {P: [.27, .03, 1.38, 0]}, box: EX.push.box, v: [.95, .65, .2, 2.2]}
+const MUS = {kpush: PEC, drdl: 'ischio fess/lomb', bridge: 'fess/ischio', sup: 'lomb fess/dos trap', bench: PEC, incl: 'pec delt/triceps', dips: 'triceps pec/delt', rope: 'triceps/', skull: 'triceps/', squat: JB, press: JB, rdl: 'ischio fess/lomb', lext: 'quad/', lcurl: 'ischio/mollet', calf: 'mollet/', lat: DOS, row: DOS, seat: DOS, face: 'delt trap/dos', curl: BI, hammer: 'biceps brach/avant', ohp: 'delt/triceps trap', side: 'delt/trap', rear: 'delt/trap dos', plank: 'abdo/obl', leg: 'abdo/quad', push: PEC, walk: 'mollet fess/quad ischio', run: 'quad mollet/ischio fess', gob: JB, dbb: PEC, chest: PEC, fly: 'pec/delt', close: 'triceps pec/delt', kick: 'triceps/', lunge: JB, hip: 'fess/ischio', calfs: 'mollet/', pull: DOS, orow: DOS, dbc: BI, preach: BI, cabc: BI, sohp: 'delt/triceps trap', front: 'delt/pec', rfly: 'delt/trap', crunch: 'abdo/obl', climb: 'abdo/quad obl delt', knee: 'quad/abdo mollet', circ: 'delt/trap', open: 'pec delt/dos', wpull: DOS, hinge: 'ischio fess/lomb', air: JB, swing: 'fess quad/ischio', wlunge: JB, heel: 'mollet/'}
+EX.press.box.push([.36, .04, .045, .16, .045, 0, .34], [.31, .04, .1, .05, .05, 0, .3]); EX.lext.box.push([.62, .02, .045, .16, .045, 0, .33], [.55, .02, .1, .05, .05, 0, .3]); EX.lcurl.box.push([.34, .88, .1, .05, .05, 0, .3])
+const NAMES = ['', 'trap', 'dos', 'lomb', 'pec', 'abdo', 'obl', 'fess', 'delt', 'biceps', 'brach', 'triceps', 'avant', 'quad', 'add', 'ischio', 'mollet', 'tibia']
+// Réglages du nouveau corps. m: g pieds au sol, h bassin fixe, f pieds et bassin fixes. c: hauteur des chevilles au sol,
+// dy: bassin, ha / hb: mains (départ / arrivée), by / bz: matériel, g: prise (p dessus, s dessous, n neutre), y: caméra
+const FIT = {}
+for (const k of ['bench', 'close', 'dbb', 'skull', 'incl', 'chest', 'sohp', 'lat', 'preach', 'calfs', 'seat', 'lext', 'press', 'lcurl']) FIT[k] = {by: .06}
+const fit = (k, o) => {FIT[k] = {...FIT[k], ...o}}, Z0 = [0, 0, 0]
+for (const k of ['curl', 'preach', 'cabc', 'dbc']) fit(k, {g: 's'})
+for (const k of ['bench', 'close', 'dbb']) fit(k, {ha: Z0, hb: [0, -.12, -.09]})
+fit('incl', {ha: Z0, hb: [0, -.06, -.06]}); fit('bridge', {by: .06, zm: 1.2}); fit('drdl', {y: 1.9}); fit('sup', {zm: 1.2}); fit('hip', {ha: [0, -.2, -.04], hb: [0, -.3, -.06], by: .06}); fit('squat', {ha: [0, -.03, .06], hb: [0, -.03, .06]})
+fit('calf', {c: .27, y: 2.45}); fit('calfs', {ro: [.70, -.17]}); fit('walk', {c: .38})
+fit('dips', {box: [[1.1, 0, .046, .046, 1.1, 0, .37], [.54, .5, .07, 1.08, .07, 0, .37], [.54, -.5, .07, 1.08, .07, 0, .37]]})
+fit('lat', {y: 2.5}); fit('pull', {y: 2.5}); fit('rope', {y: 1.9}); fit('rdl', {y: 1.9}); fit('rfly', {y: 2.75}); fit('face', {y: 2.3}); fit('seat', {y: 1.9}); fit('kick', {y: 1.6})
+// Cadrage de près : les exercices allongés et le tapis gardent un peu de place
+for (const k of ['plank', 'push', 'climb', 'leg', 'crunch', 'lcurl', 'hip']) fit(k, {zm: 1.2})
+fit('walk', {zm: .95})
+// Mains accrochées : la barre ou le sol ne bouge pas, c'est le corps qui monte
+for (const k of ['pull', 'dips', 'push', 'plank', 'climb']) fit(k, {fx: 1})
+try {
+const T = THREE, buf = document.createElement('canvas')
+const R = new T.WebGLRenderer({canvas: buf, alpha: true, antialias: true})
+R.setPixelRatio(1); R.setScissorTest(true); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.shadowMap.autoUpdate = false; R.debug.checkShaderErrors = false
+// Effets graphiques : le telephone les prepare en parallele, en dehors de la page, puis le moteur les reprend tout prets. Sinon l'appli fige au premier lancement
+const forge = (() => {
+ const gl = R.getContext(), par = gl.getExtension('KHR_parallel_shader_compile'); if (!par || !gl.fenceSync) return null
+ const o = {}, src = new Map(), ty = new Map(), en = new Map(), stock = new Map(), vrai = new Map(), v = p => vrai.get(p) || p, plan = p => en.get(p) || en.set(p, {s: [], b: []}).get(p), INFO = ['getActiveUniform', 'getActiveAttrib', 'getUniformLocation', 'getAttribLocation', 'getUniformBlockIndex'], TRACE = ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'], souffle = (ms = 0) => new Promise(f => setTimeout(f, ms)); let mode = 0
+ for (const n of ['createShader', 'shaderSource', 'compileShader', 'attachShader', 'bindAttribLocation', 'linkProgram', 'useProgram', 'deleteProgram', 'getProgramParameter', ...INFO, ...TRACE]) o[n] = gl[n].bind(gl)
+ const lie = (p, S, b) => {for (const [t, x] of S) {const s = o.createShader(t); o.shaderSource(s, x); o.compileShader(s); o.attachShader(p, s); gl.deleteShader(s)} for (const [i, n] of b) o.bindAttribLocation(p, i, n); o.linkProgram(p)}
+ gl.createShader = t => {const s = o.createShader(t); ty.set(s, t); return s}; gl.shaderSource = (s, x) => {src.set(s, x)}; gl.compileShader = () => {}; gl.attachShader = (p, s) => {plan(p).s.push([ty.get(s), src.get(s)]); ty.delete(s); src.delete(s)}; gl.bindAttribLocation = (p, i, n) => {plan(p).b.push([i, n])}
+ gl.linkProgram = p => {const a = plan(p), k = a.s.map(s => s[1]).join('\n//\n') + a.b, d = stock.get(k); en.delete(p); if (d) vrai.set(p, d.p); else if (mode) stock.set(k, {p, ...a}); else lie(p, a.s, a.b)}
+ gl.useProgram = p => {if (!mode) o.useProgram(v(p))}; gl.getProgramParameter = (p, n) => mode ? 0 : o.getProgramParameter(v(p), n); for (const n of INFO) gl[n] = (p, x) => o[n](v(p), x)
+ gl.deleteProgram = p => {const d = vrai.get(p); vrai.delete(p); if (d) {o.deleteProgram(p); if (![...vrai.values()].includes(d)) o.deleteProgram(d)} else if (![...stock.values()].some(a => a.p === p)) o.deleteProgram(p)}
+ buf.addEventListener('webglcontextlost', () => {stock.clear(); vrai.clear()})
+ // vues : rendus d'essai. Un passage a vide pour lister les effets, puis preparation en parallele, puis premiers dessins par petits lots
+ return async (vues, pas) => {
+  const M = new Set(), rb = R.renderBufferDirect, fin = performance.now() + 12e3, stop = () => dead || gl.isContextLost() || performance.now() > fin
+  R.renderBufferDirect = (c, s, g, m, ...x) => {M.add(m); rb(c, s, g, m, ...x)}; for (const n of TRACE) gl[n] = (...a) => {if (!mode) o[n](...a)}
+  mode = 1; try {for (const f of vues) f()} finally {mode = 0; R.renderBufferDirect = rb; for (const n of TRACE) delete gl[n]; for (const m of M) m.dispose()}
+  try {
+   const L = [...stock.values()]; for (const a of L) {lie(a.p, a.s, a.b); gl.flush(); await souffle(); if (dead) return}
+   for (let A = L; A.length && !stop();) {A = A.filter(a => !o.getProgramParameter(a.p, par.COMPLETION_STATUS_KHR)); pas(.7 * (1 - A.length / L.length)); if (A.length) await souffle(40)}
+   const vus = new Set(); let lot = 2
+   for (const f of vues) for (let reste = true; reste && !stop();) {
+    let n = 0; const t = performance.now(); reste = false
+    R.renderBufferDirect = (c, s, g, m, b, ...x) => {const k = m.uuid + (b.isInstancedMesh ? 'i' : '') + (b.isSkinnedMesh ? 's' : '') + Object.keys(g.attributes) + (g.morphAttributes.position?.length || 0); if (vus.has(k)) return; if (n === lot) {reste = true; return} n++; vus.add(k); rb(c, s, g, m, b, ...x)}
+    try {f()} finally {R.renderBufferDirect = rb}
+    const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); do await souffle(8); while (!stop() && gl.getSyncParameter(s, gl.SYNC_STATUS) !== gl.SIGNALED); gl.deleteSync(s)
+    const d = performance.now() - t; lot = d < 50 ? lot * 3 : d > 150 ? Math.max(1, lot >> 1) : lot; pas(Math.min(1, .7 + .3 * vus.size / M.size))}
+  } finally {stock.clear()}}})()
+const S = new T.Scene(), cam = new T.PerspectiveCamera(28, 1, .1, 60)
+S.add(new T.HemisphereLight('#efe9ff', '#4a2a50', .4))
+// Studio : trois panneaux lumineux, seulement pour les reflets et la lumière douce
+{const s = new T.Scene(), P = new T.PMREMGenerator(R), box = (c, i, x, y, z, w, h) => {const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({color: new T.Color(c).multiplyScalar(i), side: T.DoubleSide})); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m)}
+ s.background = new T.Color('#2b2140'); box('#fff4e6', 9, -4, 5, 5, 4, 3); box('#fff', 3.5, 5, 1.5, 4, 1.4, 6); box('#b58cff', 6, 5, 2, -5, 3, 6); box('#8a5cff', 6, -5, 2, -5, 3, 6); box('#4a2f6a', 1, 0, -6, 0, 12, 12)
+ S.environment = P.fromScene(s, .03).texture; P.dispose()}
+const sun = new T.DirectionalLight('#fff1de', 3.3); sun.position.set(-4, 6, 3.6); sun.castShadow = true
+sun.shadow.mapSize.set(1024, 1024); sun.shadow.radius = 5; sun.shadow.normalBias = .03
+Object.assign(sun.shadow.camera, {left: -3, right: 3, top: 4, bottom: -3}); S.add(sun)
+const rims = [[4, '#a56bff', 6], [-4, '#7c3aed', 5]].map(([x, c, i]) => {const l = new T.DirectionalLight(c, i); l.position.set(x, 3, -4); S.add(l); return l})
+
+const uRim = {value: new T.Color('#a779ff')}, uQ = {value: 1}, uSweat = {value: 1}, uJ = {value: []}
+const NOISE = `
+varying vec3 vBp; uniform vec3 uRim; uniform float uQ; uniform float uSweat; uniform vec3 uJ[3];
+float h31(vec3 p) {p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z);}
+float ns(vec3 p) {vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+ return mix(mix(mix(h31(i), h31(i + vec3(1,0,0)), f.x), mix(h31(i + vec3(0,1,0)), h31(i + vec3(1,1,0)), f.x), f.y), mix(mix(h31(i + vec3(0,0,1)), h31(i + vec3(1,0,1)), f.x), mix(h31(i + vec3(0,1,1)), h31(i + vec3(1,1,1)), f.x), f.y), f.z);}
+vec3 bump(vec3 n, float h) {vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), a = cross(sy, n), b = cross(n, sx); float d = dot(sx, a) * faceDirection; return normalize(abs(d) * n - sign(d) * (dFdx(h) * a + dFdy(h) * b));}
+float line(float t, float ang, float r, float c, float w) {return exp(-pow(abs(atan(sin(ang - c), cos(ang - c))) * r / w, 2.) * 1.6) * smoothstep(.04, .2, t) * smoothstep(1., .82, t);}
+float veins(vec3 p) {p.x = abs(p.x); vec3 a = uJ[1] - uJ[0], q = p - uJ[0]; float s = 1., L = length(a), t = dot(q, a) / L / L; if (t > 1.02) {a = uJ[2] - uJ[1]; q = p - uJ[1]; L = length(a); t = dot(q, a) / L / L; s = 0.;}
+ if (p.x < .24 || t < 0. || t > 1.) return 0.; a /= L; vec3 f = normalize(vec3(0, .25, 1) - a * dot(vec3(0, .25, 1), a)), g = cross(a, f); q -= a * dot(q, a); float r = length(q), an = atan(dot(q, g), dot(q, f)), w = (ns(p * 26.) - .5) * .5;
+ if (s > .5) return line(t, an, r, .1 + w + .25 * sin(t * 5.), .0085) * smoothstep(.3, .5, t);
+ return max(line(t, an, r, .5 + w + .5 * sin(t * 4.5), .0085), max(line(t, an, r, -.5 + w * 1.3 - .7 * t, .0075), line(t, an, r, 1.9 + w - 1.1 * t, .008)));}
+`
+// k : 'p' peau, 't' tissu. Tout est calculé, aucune image à charger
+const uTk = {value: 0}, uVet = {value: new T.Vector2()}, COUPE = '.6', rich = (m, k, face, cut) => {const old = m.onBeforeCompile; m.onBeforeCompile = (s, x) => {old.call(m, s, x); if (k === 'p' && m.userData.mus) {s.uniforms.uVet = uVet; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 dess; uniform vec2 uVet;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed -= normal * dot(dess, uVet);')} if (cut) {s.uniforms.uTk = cut; s.uniforms.uEc = uEc; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float bras; varying float vBr;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBr = bras;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vBr; uniform float uTk; uniform vec3 uEc;\nfloat pave(vec2 p, float w, float h, float a) {return 1. - smoothstep(-a, a, max(abs(p.x) - w, abs(p.y) - h));}').replace('#include <color_fragment>', `#include <color_fragment>\nif (uTk > .5) {if (vBr > ${COUPE}) discard; diffuseColor.rgb *= 1. - .3 * smoothstep(${COUPE} - .07, ${COUPE} - .05, vBr);}
+ {vec2 g = vec2(abs(vBp.x - .105), vBp.y - ${FEM ? '.47' : '.46'}); float a = .0004 + .6 * fwidth(g.y); diffuseColor.rgb = mix(diffuseColor.rgb, uEc, step(0., vBp.z) * max(pave(g, .022, .004, a), max(pave(g - vec2(.02, 0.), .0045, .017, a), pave(g - vec2(.03, 0.), .0035, .011, a))));}`)} Object.assign(s.uniforms, {uRim, uQ, uSweat, uJ})
+ s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBp = position;')
+ s.fragmentShader = s.fragmentShader.replace('#include <normal_pars_fragment>', '#include <normal_pars_fragment>\n' + NOISE.replace('faceDirection', '(gl_FrontFacing ? 1. : -1.)'))
+ if (k === 'p') s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+ float blo = ns(vBp * 9.), fin = uQ > .5 ? ns(vBp * 55.) : .5, ve = uQ > .5 ? veins(vBp) * ${window.muLook?.sex === "f" ? "0." : "1."} : 0.; diffuseColor.rgb *= .9 + .2 * blo; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.93, .9, .94), ve);
+ roughnessFactor = mix(roughnessFactor, .3 + .2 * fin, uSweat * (.35 + .65 * smoothstep(.25, .7, blo)));`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+ if (uQ > .5) normal = bump(normal, ${face ? '0.' : 've * .0034 + fin * .0004'});`).replace('#include <lights_fragment_end>', face ? `#include <lights_fragment_end>
+  {float nz = .85 * smoothstep(.16, .2, vBp.z) * (1. - smoothstep(.045, .075, abs(vBp.x))); reflectedLight.directDiffuse -= nz * BRDF_Lambert(material.diffuseColor) * (directionalLights[1].color * max(0., dot(normal, directionalLights[1].direction)) + directionalLights[2].color * max(0., dot(normal, directionalLights[2].direction))); reflectedLight.directSpecular *= 1. - .6 * nz;}` : '#include <lights_fragment_end>')
+ else s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+ if (uQ > .5) {vec3 c = vBp; c.y += .5 * sqrt(c.x * c.x + .003) + .3 * c.z; float a = ns(c * vec3(13., 4.5, 11.) + 3.), b = ns(vec3(c.x * 7. + 9., c.y * 13., c.z * 7.)); normal = bump(normal, (a * a * (3. - 2. * a)) * .011 + b * .006);}`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  {float oc = .9 * ${cut ? 'max(1. - smoothstep(.8, .95, vColor.r), smoothstep(.12, .6, 4. * vBr * (1. - vBr)))' : '(1. - smoothstep(.8, .95, vColor.r))'}; reflectedLight.directDiffuse -= oc * BRDF_Lambert(material.diffuseColor) * (directionalLights[1].color * max(0., dot(normal, directionalLights[1].direction)) + directionalLights[2].color * max(0., dot(normal, directionalLights[2].direction)));
+  float pli = 1. - smoothstep(.0, .5, dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), normal)); reflectedLight.directDiffuse *= 1. - .5 * pli; reflectedLight.indirectDiffuse *= 1. - .2 * pli;}`)
+ s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+ float fr = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 3.); totalEmissiveRadiance += uRim * fr * ${k === 'p' ? '.6' : '.16'} * (.55 + .45 * normal.y);${k === 'p' ? ' totalEmissiveRadiance += diffuseColor.rgb * vec3(.1, .035, .02);' : ''}`)
+  if (k === 'p') s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', '{float mx = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)); if (mx > .6) outgoingLight *= (.6 + .37 * (1. - exp(-(mx - .6) / .37))) / mx;}\n#include <opaque_fragment>')}
+ if (k === 't') m.envMapIntensity = .35; m.customProgramCacheKey = () => k + (cut ? 'c' : '') + (face ? 'f' : '') + (m.userData.mus ? 'm' : ''); return m}
+// Creuse les reliefs du maillage : bosses plus hautes, sillons plus profonds et plus sombres
+function carve(g, amt, dark) {
+ const P = g.attributes.position, n = P.count, ix = g.index.array, N = g.attributes.normal, C = g.attributes.color, nb = Array.from({length: n}, () => new Set())
+ for (let i = 0; i < ix.length; i += 3) {const [a, b, c] = [ix[i], ix[i + 1], ix[i + 2]]; nb[a].add(b).add(c); nb[b].add(a).add(c); nb[c].add(a).add(b)}
+ const nn = nb.map(s => [...s]), soft = (src, it) => {let s = Float32Array.from(src); for (; it--;) {const o = new Float32Array(s.length); for (let i = 0; i < n; i++) {const l = nn[i], k = l.length || 1; for (let c = 0; c < 3; c++) {let v = 0; for (const j of l) v += s[j * 3 + c]; o[i * 3 + c] = l.length ? v / k * .6 + s[i * 3 + c] * .4 : s[i * 3 + c]}} s = o} return s}
+ const S = soft(P.array, 14), h = new Float32Array(n * 3); let sd = 0
+ for (let i = 0; i < n; i++) {let v = 0; for (let c = 0; c < 3; c++) v += (P.array[i * 3 + c] - S[i * 3 + c]) * N.array[i * 3 + c]; h[i * 3] = v; sd += v * v} sd = Math.sqrt(sd / n)
+ const H = soft(h, 1); for (let i = 0; i < n; i++) {const v = Math.max(-2.2, Math.min(1.6, H[i * 3] / sd)); for (let c = 0; c < 3; c++) P.array[i * 3 + c] += N.array[i * 3 + c] * v * sd * amt; if (C) {const k = 1 + (v < 0 ? v * dark : v * dark * .25); for (let c = 0; c < 3; c++) C.array[i * 3 + c] *= Math.max(.25, k)}}
+ g.computeVertexNormals(); return g}
+const M = (c, r = .7, m = 0) => new T.MeshStandardMaterial({color: c, roughness: r, metalness: m})
+const skin = M('#6b4028', .55), shirt = M('#f7f4ee', .9), hair = M('#15100d', .95), black = M('#2d2938', .8), white = M('#fff', .4), sole = M('#e9e4da', .6), steel = M('#b9bcc0', .3, .7), shoe = M('#fff', .6), soleM = M('#fff', .5), lip = M('#3c1c14', .6), ink = M('#15100d', .95), red = M('#8b4dff', .5), pad = M('#5a4f7a', .7)
+// Pieces unies : du blanc sur chaque point, pour passer par le meme effet graphique que les pieces peintes (moins d'effets a preparer)
+const BL = new T.BufferAttribute(new Float32Array(3 * 2048).fill(1), 3), blanc = g => {const n = g.attributes.position.count; if (!g.attributes.color) g.setAttribute('color', n > BL.count ? new T.BufferAttribute(new Float32Array(3 * n).fill(1), 3) : BL)}
+const mesh = (g, m, p, x = 0, y = 0, z = 0) => {if (m.isMeshStandardMaterial) {m.vertexColors = true; blanc(g)} const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o}
+const grp = (p, x = 0, y = 0, z = 0) => {const o = new T.Group(); o.position.set(x, y, z); p.add(o); return o}
+const cap = (r, l) => new T.CapsuleGeometry(r, l, 8, 20), ball = r => new T.SphereGeometry(r, 28, 20), cyl = (a, b, l) => new T.CylinderGeometry(a, b, l, 24)
+shoe.vertexColors = soleM.vertexColors = true
+const floor = new T.Mesh(new T.PlaneGeometry(20, 20), new T.ShadowMaterial({opacity: .24})); floor.rotation.x = -PI / 2; floor.receiveShadow = true; S.add(floor)
+
+const sm = (a, b, x) => {x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x)}, mix = (a, b, t) => a + (b - a) * t
+// Corps : maillage de corps.js posé sur les os
+const FEM = window.muLook?.sex === 'f'
+const C0 = window.muCorps, K0 = C0.K
+const LEG = 1.262, {UA, FA, TH, CA} = K0
+const man = grp(S), pel = grp(man), upper = grp(pel), neck = grp(upper, 0, .7)
+const dec = (s, A) => {const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new A(u.buffer)}
+const geo = (n, skinned) => {const o = C0[n], g = new T.BufferGeometry(), f = (a, m, q) => {const r = new Float32Array(a.length); for (let i = 0; i < r.length; i++) r[i] = q ? (a[i] / m) ** 2 : a[i] / m; return new T.BufferAttribute(r, 3)}
+ g.setAttribute('position', f(dec(o.p, Int16Array), 32767 / 2)); g.setAttribute('normal', f(dec(o.n, Int8Array), 127)); g.setAttribute('color', f(dec(o.c, Uint8Array), 255, 1)); g.setIndex(new T.BufferAttribute(dec(o.i, Uint16Array), 1))
+ if (o.a) g.setAttribute('bras', new T.BufferAttribute(new Float32Array(dec(o.a, Uint8Array)).map(v => v / 255), 1)); if (o.h) g.setAttribute('dens', new T.BufferAttribute(new Float32Array(dec(o.h, Uint8Array)).map(v => v / 255), 1))
+ if (o.b) {const mo = k => {const a = dec(o.b[k], Int16Array), r = new Float32Array(a.length); for (let i = 0; i < r.length; i++) r[i] = a[i] / 131068; return new T.BufferAttribute(r, 3)}; g.morphTargetsRelative = true; g.morphAttributes.position = Object.keys(o.b).map(mo)
+  if (o.o) {const C = g.attributes.color.array; g.morphAttributes.color = Object.keys(o.b).map(k => {const a = dec(o.o[k], Uint8Array), r = new Float32Array(C.length); for (let i = 0; i < r.length; i++) r[i] = C[i] * (a[i / 3 | 0] / 170 - 1); return new T.BufferAttribute(r, 3)})}}
+ if (o.m) g.setAttribute('mus', new T.BufferAttribute(new Float32Array(dec(o.m, Uint8Array)).map((v, i) => i % 2 ? v / 255 : v), 2))
+ if (skinned) {g.setAttribute('skinIndex', new T.BufferAttribute(dec(o.s, Uint8Array), 4)); g.setAttribute('skinWeight', new T.BufferAttribute(dec(o.w, Uint8Array), 4, true))}
+ if (o.d) {const D = dec(o.d, Uint8Array), si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, r = new Float32Array(D.length * 2); for (let i = 0; i < D.length; i++) {let w = 0; for (let j = 0; j < 4; j++) if (si[i * 4 + j] > 2 && si[i * 4 + j] < 13) w += sw[i * 4 + j] / 255; const b = sm(.5, .66, 1 - Math.sqrt(Math.max(0, 1 - w))); r[i * 2] = D[i] / 255 * (1 - b); r[i * 2 + 1] = D[i] / 255 * b} g.setAttribute('dess', new T.BufferAttribute(r, 2))}
+ let a = 0; o.g.forEach((n, i) => {if (n) g.addGroup(a, n, i); a += n}); return g}
+// Muscles : force par muscle (0, .5 ou 1), et volume selon le niveau
+const uBra = {value: 0}, uL = {value: new Float32Array(18)}, uF = {value: 0}, HOT = new T.Color('#f0120a'), WARM = new T.Color('#ff8a00')
+const body = (c, r, big) => {const m = M(c, r); m.vertexColors = true; m.onBeforeCompile = s => {Object.assign(s.uniforms, {uL, uF, uH: {value: HOT}, uW: {value: WARM}})
+ s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 mus; uniform float uL[18]; uniform float uF; varying vec2 vMu;').replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat lm = uL[int(mus.x + .5)]; vMu = vec2(step(.1, lm) * mus.y, step(.9, lm)); if (mus.x < 12.5) transformed += normal * mus.y * uF * (1. - smoothstep(.47, .55, position.y) * (1. - smoothstep(.12, .2, abs(position.x))));')
+ s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vMu; uniform vec3 uH; uniform vec3 uW;').replace('#include <color_fragment>', '#include <color_fragment>\nvec3 mc = mix(uW, uH, vMu.y); diffuseColor.rgb = mix(diffuseColor.rgb, mc, vMu.x * .94);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += mc * vMu.x * .1;')}; m.userData.mus = 1; return m}
+const basis = (q, d, z) => {b1.copy(d).normalize().negate(); b2.copy(z).addScaledVector(b1, -z.dot(b1)).normalize(); b3.crossVectors(b1, b2); return q.setFromRotationMatrix(mt.makeBasis(b3, b1, b2))}, b1 = new T.Vector3(), b2 = new T.Vector3(), b3 = new T.Vector3(), mt = new T.Matrix4()
+const vec = a => new T.Vector3(...a), handM = [rich(M('#fff', .5), 'p'), M('#17131f', .5)]; handM.forEach(m => m.vertexColors = true); uJ.value = ['sh', 'el', 'w'].map(k => vec(C0.J[1][k]))
+// Repos d'un membre : quaternions du segment haut et du segment bas
+const FR = new T.Vector3(0, 0, 1), restOf = (a, b, c) => [basis(new T.Quaternion(), b.clone().sub(a), FR), basis(new T.Quaternion(), c.clone().sub(b), FR)]
+const arms = [0, 1].map(i => {
+ const j = C0.J[i], o = vec(j.sh), s = i ? 1 : -1, help = grp(upper, ...j.sh), h = grp(upper, ...j.sh), k = grp(h, 0, -UA), tw = grp(k), hand = grp(k, 0, -K0.wr), [a, b] = restOf(o, vec(j.el), vec(j.w)), up = new T.Vector3(K0.th[0] * s, K0.th[1], K0.th[2]).applyQuaternion(b.clone().invert()), th = Math.atan2(up.x, up.z)
+ h.quaternion.copy(a); k.quaternion.copy(a).invert().multiply(b); const w = b.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), th)), mv = a => new T.Vector3(a[0] * s, a[1], a[2]), hx = mv(K0.hU).multiplyScalar(-s), hy = mv(K0.hD).negate()
+  hand.quaternion.copy(b).invert().multiply(new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(hx, hy, new T.Vector3().crossVectors(hx, hy)))); const lo = a => new T.Vector3(-s * a[2], -a[1], a[0])
+ const nz = new T.Vector3(K0.nz[0] * s, K0.nz[1], K0.nz[2]).applyQuaternion(w.clone().invert())
+ return {h, k, s, o, help, tw, hand, th, nz, inv: a.clone().invert(), at: new T.Vector3(), pg: lo(K0.pg), pp: lo(K0.pp), r0: hand.quaternion.clone().invert(), F: new T.Vector3(), G: new T.Vector3(), G0: new T.Vector3(), T3: new T.Vector3(), K: new T.Vector3(), k0: new T.Vector3(0, 0, 1).applyQuaternion(hand.quaternion)}})
+const legs = [0, 1].map(i => {
+ const j = C0.J[i], o = vec(j.hp), help = grp(pel, ...j.hp), h = grp(pel, ...j.hp), k = grp(h, 0, -TH), a = grp(k, 0, -CA), [q, b] = restOf(o, vec(j.kn), vec(j.an))
+ h.quaternion.copy(q); k.quaternion.copy(q).invert().multiply(b); for (const n of ['pied', 'semelle']) mesh(geo(n), n === 'pied' ? shoe : soleM, a); return {h, k, a, o, help, s: i ? 1 : -1, inv: q.clone().invert()}})
+const qo = grp(neck), queue = grp(qo), bones = [pel, upper, neck, ...arms.flatMap(l => [l.help, l.h, l.k, l.tw, l.hand]), ...legs.flatMap(l => [l.help, l.h, l.k]), queue], OQ = bones.length - 1
+man.updateMatrixWorld(true); const skel = new T.Skeleton(bones, bones.map(b => b.matrixWorld.clone().invert()))
+const wearM = (n, m) => {const o = new T.SkinnedMesh(geo(n, 1), m); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; man.add(o); o.bind(skel, new T.Matrix4()); return o}
+const skinB = [0, 1, 2, 3].map(() => rich(body('#6b4028', .5), 'p')), teeB = [0, 1, 2].map(i => rich(body('#f7f4ee', .85), 't', 0, i > 1 ? uTk : {value: 0})), clothL = rich(M('#1d1a26', .8), 't'), clothS = rich(M('#1d1a26', .8), 't'), clothT = rich(M('#1d1a26', .8), 't'); clothT.vertexColors = clothL.vertexColors = clothS.vertexColors = true
+const bodyO = wearM('corps', skinB), tee = wearM('tee', teeB), longS = wearM('long', [clothL, clothT]), courtS = wearM('court', clothS), bra = C0.bra && wearM('bra', teeB[0])
+// Une main par cote : chacune a sa forme. Les reflets de chaque forme sont recalcules ici, rien de plus a telecharger
+const FM = Object.keys(C0.mains.b), mains = arms.map(l => {
+ const G = geo('mains', 1), P = G.attributes.position, map = new Map(), ix = [], A = G.index.array
+ for (let i = 0; i < A.length; i += 3) if (P.getX(A[i]) * l.s > 0) for (let j = 0; j < 3; j++) {let n = map.get(A[i + j]); if (n === undefined) map.set(A[i + j], n = map.size); ix.push(n)}
+ const src = [...map.keys()], g = new T.BufferGeometry(), pick = a => {const z = a.itemSize, r = new a.array.constructor(src.length * z); src.forEach((v, i) => {for (let c = 0; c < z; c++) r[i * z + c] = a.array[v * z + c]}); return new T.BufferAttribute(r, z, a.normalized)}
+ for (const n in G.attributes) g.setAttribute(n, pick(G.attributes[n])); g.setIndex(ix); g.morphTargetsRelative = true; for (const n in G.morphAttributes) g.morphAttributes[n] = G.morphAttributes[n].map(pick)
+ const Q = g.attributes.position.array, nor = d => {const r = new Float32Array(Q.length), a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), at = (v, i) => v.set(Q[i * 3] + (d ? d[i * 3] : 0), Q[i * 3 + 1] + (d ? d[i * 3 + 1] : 0), Q[i * 3 + 2] + (d ? d[i * 3 + 2] : 0))
+  for (let i = 0; i < ix.length; i += 3) {at(a, ix[i]); at(b, ix[i + 1]).sub(a); at(c, ix[i + 2]).sub(a); b.cross(c); for (let j = 0; j < 3; j++) {const q = ix[i + j] * 3; r[q] += b.x; r[q + 1] += b.y; r[q + 2] += b.z}}
+  for (let i = 0; i < r.length; i += 3) {const m = Math.hypot(r[i], r[i + 1], r[i + 2]) || 1; r[i] /= m; r[i + 1] /= m; r[i + 2] /= m} return r}, n0 = nor()
+ g.morphAttributes.normal = g.morphAttributes.position.map(m => {const n = nor(m.array); for (let i = 0; i < n.length; i++) n[i] -= n0[i]; return new T.BufferAttribute(n, 3)})
+ const o = new T.SkinnedMesh(g, handM[0]); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; man.add(o); o.bind(skel, new T.Matrix4()); o.morphTargetInfluences[FM.indexOf('repos')] = 1; return o})
+const uEc = {value: new T.Color('#fff')} // couleur de l'haltere imprime sur le t-shirt
+teeB[1].side = T.DoubleSide; teeB[1].shadowSide = T.FrontSide
+{const g = tee.geometry, B = g.attributes.bras, A = g.index.array, L = [[], [], []]; if (B) {for (let i = 0; i < A.length; i += 3) {const v = [A[i], A[i + 1], A[i + 2]], q = v.map(j => B.getX(j) > +COUPE); L[q[0] && q[1] && q[2] ? 1 : q[0] || q[1] || q[2] ? 2 : 0].push(...v)} g.setIndex(L.flat()); g.clearGroups(); let a = 0; L.forEach((l, i) => {g.addGroup(a, l.length, i); a += l.length})}} teeB[2].side = teeB[0].side = T.DoubleSide; teeB[2].shadowSide = T.FrontSide; teeB[0].shadowSide = T.BackSide
+let tank = false, dressed = null
+// Séance : torse nu et muscles en couleur. Ailleurs : t-shirt et short
+function dress(k) {
+ if (dressed === k) return; dressed = k; const w = k && MUS[k] || '', [a, b] = w.split('/').map(x => x.split(' ')); uL.value.fill(0); if (w) NAMES.forEach((n, i) => {if (n) uL.value[i] = a.includes(n) ? 1 : b.includes(n) ? .5 : 0})
+ const sh = !!k && /quad|fess|ischio|add/.test(w); tee.visible = !k; if (bra) bra.visible = !!k; courtS.visible = sh; longS.visible = !sh; clothT.visible = !!k; skinB[1].visible = !!k; skinB[3].visible = !!k || tank; skinB[2].visible = sh; teeB[1].visible = !tank; uTk.value = +tank; {const v = k ? 0 : FEM ? .008 : .014; uVet.value.set(v, tank ? 0 : v)}
+ clothS.color.set(a?.includes('fess') ? '#d8140c' : b?.includes('fess') ? '#e87a08' : '#1d1a26')}
+
+// Tête : dégradé taper peint sur le crâne, puis pics
+const HD = grp(neck, 0, -.7), head = grp(HD)
+// Tete : maillage souple (paupieres, sourire, effort), yeux et sourcils a part
+rich(skin, 'p', 1); const hs = rich(M('#fff', .5), 'p', 1); hs.vertexColors = true
+const tete = wearM('tete', hs), teteC = Float32Array.from(tete.geometry.attributes.color.array), EY = K0.eye, ER = K0.eR
+let racine = 1 // racines plus sombres sous les meches
+const paintHead = () => {const S0 = skin.color, cl = sm(.12, .6, S0.r * .3 + S0.g * .6 + S0.b * .1), pw = [mix(.9, .48, cl), mix(.95, .66, cl), mix(1, .76, cl)];
+ const h = tete.geometry.attributes.dens, a = tete.geometry.attributes.color, c = skin.color, b = window.muLook?.hair === 'bald' || !racine, d = {r: hair.color.r * racine, g: hair.color.g * racine, b: hair.color.b * racine}
+ for (let i = 0; i < h.count; i++) {const v = b ? 0 : h.getX(i), t = v * v * (3 - 2 * v) * .94; const R = Math.max(.02, Math.min(1, teteC[i * 3])), G = teteC[i * 3 + 1] / R, B = teteC[i * 3 + 2] / R; a.setXYZ(i, teteC[i * 3] / R * R ** pw[0] * mix(c.r, d.r, t), G * R ** pw[1] * mix(c.g, d.g, t), B * R ** pw[2] * mix(c.b, d.b, t))} a.needsUpdate = true}
+// Repere des accessoires de tete : cale sur le crane
+{const P = tete.geometry.attributes.position, h = tete.geometry.attributes.dens; let x = 0, z0 = 9, z1 = -9; for (let i = 0; i < P.count; i++) if (h.getX(i) > .4) {x = Math.max(x, Math.abs(P.getX(i))); z0 = Math.min(z0, P.getZ(i)); z1 = Math.max(z1, P.getZ(i))}
+ const hz = (z1 - z0) / 2 + .012, top = K0.top; head.position.set(0, top - .215, (z0 + z1) / 2 + .004); head.scale.set((x + .012) / .44, .215 / .53, hz / .47)}
+// Yeux : blanc, iris et pupille peints en anneaux
+const eyeM = M('#fff', .12); eyeM.vertexColors = true; eyeM.envMapIntensity = .8
+const eyes = [-1, 1].map(s => {
+ const g = grp(HD, EY[0] * s, EY[1], EY[2]), G = new T.SphereGeometry(ER, 36, 90), p = G.attributes.position, c = new Float32Array(p.count * 3), col = new T.Color(), A = ['#070506', '#3a2010', '#7a4a22', '#1a0f0a', '#f3efe9', '#cfc3bd'].map(v => new T.Color(v))
+ for (let i = 0; i < p.count; i++) {const a = Math.acos(Math.max(-1, Math.min(1, p.getY(i) / ER))); if (a < .27) col.copy(A[0]); else if (a < .33) col.copy(A[1]); else if (a < .54) col.copy(A[1]).lerp(A[2], (a - .33) / .21); else if (a < .6) col.copy(A[3]); else col.copy(A[4]).lerp(A[5], sm(.8, 1.6, a)); col.toArray(c, i * 3)}
+ G.setAttribute('color', new T.BufferAttribute(c, 3)); G.rotateX(PI / 2); const m = mesh(G, eyeM, g); m.castShadow = false; const hl = new T.Mesh(ball(ER * .13), new T.MeshBasicMaterial({color: '#fff'})); hl.position.set(-ER * .26, ER * .3, ER * .93); g.add(hl); g.rotation.y = -s * .03; return g})
+// Sourcils
+const brows = [0, 1].map(n => {const s = n ? 1 : -1, q = C0.sourcils, h = q.p.length / 2, i = q.i.length / 2, g = new T.BufferGeometry(), x0 = EY[0] * s, y0 = EY[1] + ER * 1.4; g.setAttribute('position', new T.Float32BufferAttribute(q.p.slice(n * h, n * h + h).map((v, j) => v - [x0, y0, EY[2]][j % 3]), 3)); g.setIndex(q.i.slice(n * i, n * i + i).map(v => v - n * h / 3)); g.computeVertexNormals(); const m = mesh(g, hair, HD, x0, y0, EY[2]); m.castShadow = false; m.userData = {s, y: y0}; return m})
+// Expressions : 0 cligne, 1 sourire, 2 effort
+const mood = [0, 0]
+function face(k, t, u) {
+ const w = !!EX[k], e = w && k !== 'walk' && k !== 'circ' ? k === 'plank' ? .8 : PC ? PC.eff : .35 + .6 * (u ?? .5) : k === 'run' ? .3 : k === 'flex' ? .45 : k === 'boxe' ? .5 : 0, s = k === 'cheer' || k === 'danse' ? 1.25 : k === 'idle' ? 1 : w || k === 'run' || k === 'boxe' ? 0 : FEM ? .8 : .75
+ if (!w) mood[0] += (s - mood[0]) * .12; mood[1] = e; const jo = w ? 0 : mood[0], c = t % 3.7, bl = c < .16 ? Math.sin(c / .16 * PI) : 0, I = tete.morphTargetInfluences
+ I[0] = bl * (1 - mood[1] * .4); I[1] = jo; I[2] = mood[1]
+ for (const b of brows) {const {s, y} = b.userData; b.position.y = y - ER * .3 * mood[1] + ER * .16 * jo; b.rotation.z = s * (.2 * mood[1] - .05 * jo)}
+ const gx = Math.sin(t * .55) * Math.sin(t * .23) * .16; eyes.forEach((g, i) => g.rotation.set(.02 + .03 * Math.sin(t * .4), gx + (i ? -.03 : .03), 0))}
+paintHead()
+// Coiffures : meches plantees sur le crane, boucles, ou cheveux tires en arriere
+const UP0 = new T.Vector3(0, 1, 0), plant = (g, m, L, f) => {blanc(g); const im = new T.InstancedMesh(g, m, L.length), o = new T.Object3D(), d = new T.Vector3(); L.forEach((v, i) => {const n = Math.abs(Math.sin(i * 91.7) * 43758.5 % 1), r = Math.abs(Math.sin(i * 37.3) * 9631.3 % 1); d.set(v[3], v[4], v[5]); o.position.set(v[0], v[1], v[2]); f(o, d, v[6], n, r); o.updateMatrix(); im.setMatrixAt(i, o.matrix)}); im.castShadow = true; im.receiveShadow = true; return im}
+const [twist, twist2] = [[7, 7], [4, 3]].map(([a, b]) => {const g = new T.CylinderGeometry(.0042, .0086, .05, a, b).translate(0, .021, 0), p = g.attributes.position; for (let i = 0; i < p.count; i++) {const y = p.getY(i), k = 1 + .16 * Math.sin(y * 520); p.setXYZ(i, p.getX(i) * k + Math.sin(y * 60) * .0022, y, p.getZ(i) * k)} g.computeVertexNormals(); return g})
+const piquer = (o, d, h, n, r) => {d.x += (n - .5) * .7; d.y += .35; d.z += (r - .5) * .7; o.quaternion.setFromUnitVectors(UP0, d.normalize()); const l = mix(.45, 1.12, sm(.014, .06, h)) + n * .22; o.scale.set(1.12, l, 1.12)}, sp = plant(twist, hair, C0.meches, piquer); HD.add(sp)
+const HR = {}
+{HR.afro = grp(HD); HR.afro.add(plant(new T.IcosahedronGeometry(.036, 1), hair, C0.boucles.flatMap((v, i) => [0, 1, 2].map(k => {const a = i * 2.4 + k * 2.1, l = k * .032 + .008; return [v[0] + v[3] * l + Math.sin(a) * .008 * k, v[1] + v[4] * l + .006 * k, v[2] + v[5] * l + Math.cos(a) * .008 * k, v[3], v[4], v[5], v[6]]})), (o, d, h, n, r) => {o.rotation.set(n * 6, r * 6, 0); o.scale.setScalar(mix(.42, 1, sm(.0, .05, h)) * (.85 + n * .3))}))}
+
+const GRILLE = {"m":{"c":[0.9655,0.0476],"r":"1zHNMYwxHzG0MFcw+i+rL3AvRS8iL/Iuuy51LjMu/S3GLZ0tlC2WLZEtiC14LWEtTi1DLUUtTS1SLVYtXi1kLWwtdC11LXItdC3/MPAwwjB7MDkw5S9uLxYv4C66Lo4uXC4fLuUtsi2FLTIt8yzyLAEtDi0VLREtCS0BLfss+yz+LAgtDi0YLSEtJi0sLS0tKy0tLcAwszBnMN0vyC9NL/UuuS6JLlouIS7iLaQtcC1ELTMtji1wLaQsqiy8LMkszSzNLMssyCzMLNAs2CzgLOks8iz4LP0s/iz9LP8sJzAZMMovaS8mL/AuvC6OLlwuHS7VLY4tTS0YLfAs3yz5LGwtrC2VLIUskSyaLJ8soSykLKcsrCy2LMEsyizWLNos3yzhLN4s4SxoLy8vGC+bLqAuqS6ZLnEuNi7sLZ0tUy0RLdgsrSyfLLgsHSxILHYtWSxiLG8seCyBLIYsiyyTLJssqCyyLMEsxizMLM8szCzOLMAvgi8WLgMuJC5ELlIuPS4CLrctai0hLeEspix2LFosZixDLBYsJS0vLDssSixZLGUsbyx1LIEsjSyaLKMssiy4LL4swizALMIsMC8pLpctwi30LQYu/y3lLbstfi03LfMstix+LE8sMSw0LDYsQSzeLBAsHSwvLEAsTyxeLGMscyx7LI4snCysLLYsvCzBLL8swixNLoctLy0DLPorHCzPLakthS1OLQotyiyQLF4sNyweLCYsYCw+LKosASwNLB4sMCxCLE0sWSxsLHgsiSyaLKkstiy+LMUswizILNktdS1HLYkt5isFLMctpy1yLS0t5SynLHMsRywoLBQsDywWLMMsuSz/KwksFywnLDgsQixSLGUsdiyJLJ4ssCzCLMgs0yzPLNYsyi2cLXItiS22Lcct0C2vLWgtEy3KLI8sYCw7LCAsESwJLAUsASwBLAYsDiwYLCYsNSxELFcsZix8LIssoiyzLMks0SzhLN4s5yzfLdUtvC23Lc0t3C3WLaktUy3+LLkshSxaLDosJCwXLA8sDSwMLA4sEiwZLCEsLCw6LEosWyxtLIgsmSyxLL8s1SzaLOks5izuLO0t/C0OLg8uCC77LdQtjS07LfMstyyILGMsRyw0LCcsISwfLB8sISwkLCosMSw7LEcsVyxmLHksjiyfLLwszCzlLO4s/Cz5LAIt4y3zLQkuDS79Ld0tri1xLTEt9izCLJgsdixeLEwsQCw8LDksOCw5LD0sQyxLLFQsYSxtLHksjyyeLK4sxSzTLOQs6Sz4LPcs/yzTLdot4i3eLcstri2JLVwtKi36LNAsrCyPLHosayxfLFksVixWLFcsXCxlLG0sdiyALIcskSymLLEsxizXLOMs7yzzLP0s+ywDLcYtyC3ILcAtrS2RLW8tSy0lLQAt3SzALKksliyILH4seCx1LHYseyyBLIkskSybLKQsqCyzLL8sxizXLOAs7iz3LP0sAi0ALQktui25LbYtrC2bLYMtZi1GLSYtBy3rLNIsvyyuLKIsmSyVLJUsmCyeLKYsrSy4LMAsxyzOLNIs1CzjLPEs8iz7LP8sAi0CLf4sBi2xLbAtqC2cLYwteS1iLUgtLC0RLfgs4yzRLMIstyyxLK4ssSy3LL4sxizQLNks3izqLOos5SzhLPAs+iwALQ4tDS0QLQ4tCi0QLa4tqy2gLZEtgS1yLWAtSi0yLRktAy3vLN4s0SzHLMQsxCzHLM8s1yzgLOws8Sz8LP0sAi0ALf8sCS0HLQktEC0KLQ4tDS0KLQ4tpi2jLZgtiS15LWotWi1HLTEtGy0HLfcs6CzdLNYs0yzULNks4CzpLPMs+iwDLQctDS0QLRQtES0QLRQtGi0aLRQtFi0SLQ4tEi2ULZItiy19LW8tYC1PLT4tLC0ZLQkt+yzwLOgs4yzhLOIs5izsLPIs+iwBLQgtDS0QLRYtFS0RLQ0tDy0YLRctFi0cLRYtFC0YLXwtei12LWwtYC1TLUQtNS0lLRYtCS3/LPYs8CzsLOos7CztLPAs9yz6LAEtBS0JLRAtEC0VLRUtFS0WLRktFS0VLRgtEi0RLRQtYi1hLV4tWS1PLUQtOC0sLSAtFC0JLQAt+Sz0LPEs8CzvLO8s8Sz1LPgs/CwALQQtBy0LLQ4tFC0TLRQtGS0ZLR0tHS0ZLRgtHC1JLUktRy1DLT0tNC0sLSItGS0QLQgtAS37LPYs8yzwLO8s7izvLPEs9Sz2LPos/iwALQQtCS0LLQstDy0VLRQtEi0VLRktFS0SLTEtMC0vLS4tKi0lLR8tGC0SLQstBS3+LPos9SzzLO8s7iztLO0s7yzxLPMs9Sz3LPss/ywBLQUtBy0LLQ4tEC0RLREtEi0SLRAtGy0bLRstGS0XLRUtES0OLQktBS0BLf0s+Sz1LPMs8CzvLO8s7yzvLPEs8izzLPUs+Sz7LPws/ywCLQQtBy0ILQgtCi0KLQotCy0JLQgtCC0ILQctBi0ELQMtAS3+LPws+yz5LPYs9SzzLPIs8izyLPIs8yzzLPUs9iz3LPks+iz7LP0s/yz/LAAtAS0CLQItAi0DLfss+yz7LPss+yz6LPos+Sz5LPks+Cz3LPYs9iz1LPUs9Cz0LPQs9Cz0LPQs9Cz1LPYs9yz4LPks+Sz5LPos+iz6LPos+yz7LPws9Sz0LPQs9Cz0LPQs9Cz0LPQs9Cz0LPQs9Cz0LPQs8yzzLPMs8yzzLPMs9Cz0LPUs9Sz1LPYs9Sz1LPUs9Sz1LPUs9Sz1LPYs9izzLPMs8yzzLPMs8yzzLPMs8yzzLPMs8yzzLPMs8yzzLPMs8yzzLPMs8yzzLPMs8yzzLPMs8yzzLPMs8yzzLPMs8yzzLPMs8yzzLA==","b":"hCGEIYUhjCGfIbch4SEoIpAiayNPJNkl2SXZJdklvSG+IcIhzCHiIQAiNiJeIg4jtSPVJNkl2SXZJdkl7iHvIfUhASIaIjYiWSKfIlojHiQ1Jdkl2SXZJdklEyIUIhkiJSI+ImkiqiIHI40jWiSQJdkl2SXZJdklKiIrIi4iOSJRInsivSIcI6QjeCTNJdkl2SXZJdklMiIyIjMiOiJNInQisyIPI4gjUSTaJdkl2SXZJdklKyIqIigiLCI6IloijiLVIkAj6CMtJdkl2SXZJdklFyIUIhAiDyIZIisiSSKEIuUibyNgJNkl2SXZJdkl+CH0Ie0h5SHbIdoh8SErIociByPGI5wlnCWcJZwl0SHOIcQhtiGhIZYhpiHaITAiniI8I2ckZyRnJGckpyGiIZYhhiFnIVYhZCGUIdwhOSK4IoojiiOKI4ojeSF0IWchVCErIRshKSFOIYMh0CE9IuwiSSRJJIUkSyFGITghJCH1IOMg5iD+IC0hcSHYIW0iYiNGJHUjICEaIQsh9CDGIKogoyC1IOAgIiGIIQwi2SL9IpYi+SDzIOMgySCiIH0gaSB1IJkg2CAxIa0hZyKdIkgi2SDSIMEgpSB8IFYgPCBCIFggkiDcIEgh7SFgIhwiwyC8IKggiyBkIDkgGyAUIB4gOyB/IOAgcCEJIhMiuCCwIJsgfiBPICAgByABIAMgHCBdIK8gLSGyIQAiuSCwIJkgciA7IBEgAiANIB8gQSB7IMkgLiGSIeAhyiC/IKUgciA7IBkgFCAwIF4gmCDRIBQhUCGLIdAh6CDdIMMgkiBZIDkgPiBiIJ4g3yAfIVAhdyGuIQEiFSEKIe8gxCCWIIAghiCvIPEgMyFnIZYhwyEJInYiVCFKIS4hAiHbIMwg4iAUIVEhkyHYIRAiVSK1IkMjoyGZIX0hTyEuISMhNCFmIbkhCyJrItkiUiPXI7IkAyL8IeIhuCGbIZEhnSHKIR8ikCIrI9ojviTxJbIkciJvImgiUiI0IioiOiJxIsgiWCNBJNojviTxJbIkniOtI8QjEyMJIwwjLSOBIzUkWCNBJNojviTxJbIkiiSaJMAk/CRdJXEmLSOBIzUkWCNBJNojviTxJbIk9CQBJSglfyUxJh8oLSOBIzUkWCNBJNojviTxJbIkGiUjJVAlxiW0Jv8nLSOBIzUkWCNBJNojviTxJbIkGSUkJWAl6yXSJuAnLSOBIzUkWCNBJNojviTxJbIk","f":"bC4uLhAu+S2XLUct6yx9LPgrUSt7KgIpAikCKQIppi47LhkuKy6iLU0t6ix2LOkrPSsxKgIpAikCKQIpki5CLiEu7i2pLVMt7CxyLN8rJCsHKgIpAikCKQIpUC5DLiQu8y2vLVgt8CxyLNsrFCvzKQIpAikCKQIpTy5ELiYu9y21LWAt9yx3LNorDiviKQIpAikCKQIpUS5ILiwu/y3CLWotAS1/LNwrACuiKQIpAikCKQIpVy5OLjYuEy7dLYItDy2KLOMrAiuEKQIpAikCKQIpXy5XLkQuLC71LaEtKS2ZLO0rDiuRKQIpAikCKQIpZS5mLmYuTy4bLsgtVi29LAksLivRKYIngieCJ4InaC5yLncuZy47Luotci3ZLCYsQysDKksoSyhLKEsoWC5eLmcuWy4vLtstYS3ULDYsVSsiKp4oniieKJ4oQS4/LjUuHS7sLactSy3aLEYseitkKvQo+Cb4JhspLS4qLiQuGC4DLt0toC1LLb8sASzyKmUpjSeSKKMpOS4+Lkwudi6bLp4uhy5MLuEtLi3WKzUq4ij1KeUpVy5kLqAu1i7uLu4u2i6rLl4u5y0yLcsrgiklKlwqXy5vLq8u3C7wLvAu2y61LnMuDS5wLY4sTypGKmYqQS5OLn4upS61LrAunC54Lj4u4S1iLaksfCtfKmsqAC4KLiYuRS5PLkwuOi4YLuItkS0eLYUsqisDK8wqpC2sLb0tzS3ULc8tvi2hLW8tKC3GLEMstyt6KzcrMy07LUotVi1aLVItPi0iLfUssixcLAMsxyulK2Yrsyy6LMgs0izULMostSyaLHEsNSz0K8krxCulK18rJCwsLDksQSw+LDMsHiwBLNorpyuIK5wroit7KycriyuTK54roCuYK4grcCtPKyorESsmK1YrVCsiK78q9yoAK/oq7yrbKsMqpyp+Kl8qYCqdKssqwip7KvEpiyqFKmsqECqyKeYpvSmSKXMpaSmHKaApainkKPEpCSvuKqEqRCrIKe4o2CihKFwoDiiKJ6ApainkKPEphCtsKwArhCrzKdIoiieYJ9AmDiiKJ6ApainkKPEpKiz7K1orqSoIKkQoiieYJ9AmDiiKJ6ApainkKPEpry+CL3UuOytdKiIpiieYJ9AmDiiKJ6ApainkKPEpBjDeL08vZS5/LOQpiieYJ9AmDiiKJ6ApainkKPEpHTALMIsv4i6XLTgsiieYJ9AmDiiKJ6ApainkKPEp"},"f":{"c":[0.9526,0.0686],"r":"/DDpMKMwTjD8L68vXS8LL8UuiS5RLhou5i20LYUtWi0gLe0s4izlLOos6yzrLO8s9Cz6LAEtCC0QLRktIS0mLSstKi0lLSAtIS1SMFEwJDDUL5cvYS8TL8kujy5dLiou9C2+LYwtXS1HLW4tzSy0LK4ssCy1LLoswSzILM4s0yzYLNws4yztLPEs+Cz4LPcs9Cz2LEgwLjC6L2cvSi8aL+MuqS5yLj8uBi7KLZAtWC0oLRAtNy2KLaQtvyyPLJAslyygLKgsryy0LLcsvSzELM0s1CzZLNss2yzcLN8stS+XLyov8y7nLtkuvy6WLmIuJi7gLZstVy0bLeks0CzVLCwsRSyZLYkscSx5LIMsjSyVLJ0soyyoLLAsvCzFLMss0SzSLNIs1SwdL9AuaC5eLnQukC6TLncuQy7/LbAtZS0gLeMsriyHLIssWCw0LDEsai1RLF0saix2LIEsjCyTLJsspSywLLsswyzNLM4s0SzULGcvFy/FLaotyC3zLRkuIS78Lb4tdi0vLe4ssix7LFEsQCxLLBgsoCw6LTYsRSxWLGUsdCx+LIYslSyiLK4suyzBLMoszCzNLNAs9y7NLTstVS2ILactsi2yLaAtdS03LfYsuSyBLFAsLiwgLDosHSxrLBgtJCw2LEosXSxuLHoshiyRLJ4sqiy6LMAszCzQLNMs1ywJLi0tyiycK4YrmituLXAtYC09LQMtwyyKLFksMCwULAgsCSxwLKgsDSwcLDEsRixaLG4sfiyKLJQspSysLLksvSzHLMsszSzRLH8tCS3RLI8rdSuJK7srWi1HLRkt2yycLGcsPCwZLAMs9yv0K/krACwMLB0sMSxHLF0scSx/LIoskiygLKgsuCzBLMws0SzSLNYsUS0XLdss+CwtLVAtVy1ULTkt/Sy6LIAsUSwrLA4s+ivvK+wr8iv/Kw8sISw1LEosYCx1LIMsjiyZLKEspyyyLLkswSzILMkszyxOLTctBi3+LBwtOi1OLVAtJy3hLKAsbSxELCMsCiz5K+8r7yv2KwMsEywmLDwsUSxnLHYshiyMLJosoSytLLcsvCzBLMcsxizMLFgtVi1CLTItOi1LLVQtQC0HLccskCxkLEAsIywOLP4r9Sv3K/4rCywbLC8sRSxZLG8sfyyMLJUsoyyiLK0ssiy6LLssxCzDLMksWi1gLWYtZS1fLVYtQC0YLecstiyILGIsQywqLBgsCSwDLAMsCiwWLCcsOixQLGYseyyILI0smiyoLK0suCy1LLssuCy/LLwswixfLWItZC1eLVItPi0iLQAt2SyuLIcsZixLLDYsJSwYLBIsEiwZLCUsNSxKLF4sdCyGLJYsmiyoLKsssCy4LLYswSy/LMUswSzGLGgtaS1oLWAtTy03LRgt9yzSLK0siyxuLFcsQywzLCksJCwkLCosNixGLFksbiyDLJYspSyvLLkstyy8LLwsuCy/LLwswCy8LMAsaC1oLWUtXS1MLTItEy3xLNAsryySLHksZCxRLEMsOiw2LDgsPixILFksbCyBLJIspSy0LLosuSy8LMgsxyzHLMgswizFLMAsxCxbLVotVC1LLTwtJi0LLe0s0CyzLJksgyxvLF8sUyxLLEksSyxSLF0sbCx/LJAsoyyzLL8sySzELMcszSzHLMksySzGLMksxSzKLEctRS0/LTYtKC0WLQAt6CzPLLcsnyyLLHosbSxiLFwsWyxeLGQscCx+LI4snyyvLL0szSzSLNMs2yzYLNEs0yzOLMwszSzJLM4sMS0vLSotIS0WLQct9SziLM0suCymLJUshix5LHEsbCxqLG8sdSyALI0smyyrLLcsxizPLNks2izbLOEs3yzcLNks2yzbLNgs3CwZLRctEy0NLQQt+CzqLNssyiy6LKosmyyOLIQsfSx5LHksfCyDLI0slyylLLEsvizJLNMs2izjLOIs5SzgLNos1yzZLNcs1izaLAEtAC39LPgs8izpLN8s0yzGLLksrCygLJUsjSyHLIQshCyJLI4slyygLKsstizBLMss0SzcLN8s4yzkLOgs4yzgLOMs3SzcLOAs7SzsLOss5yziLNws1CzKLMEstyysLKIsmiyULI8sjSyPLJIslyyeLKgsryy4LMEsyCzRLNUs2yzeLOMs5CzkLOAs3yzhLOEs3izeLN0s2yzZLNUs0CzKLMMsuyyzLKwspSyfLJoslyyXLJgsmyyeLKQsqyyxLLcsvizFLMoszyzTLNgs2izcLNws2izaLNws2izWLNAszyzOLMwsySzFLMEsuyy2LLAsqyynLKMsoCyfLJ4snyyhLKQsqCytLLIstiy8LMIsxCzILM0szyzRLNIs0yzULNMs1CzTLNMswyzCLMEsvyy9LLssuCy1LLEsriyrLKkspiylLKQspCylLKYsqCyrLK8ssiy1LLksvCy/LMIsxizILMgsySzLLMosyyzLLMssyyy2LLYstSy0LLMssiyxLLAsriysLKssqiypLKksqCyoLKksqyysLK4ssCyyLLQstSy4LLssvSy+LL8swizCLMIswyzELMQsxCzFLK4sriyuLK4srSytLKwsrCysLKssqyyqLKssqyyrLKssrCytLK4sryywLLEssiy0LLYstyy4LLksuSy6LLssvSy9LL0sviy+LL4srCysLKwsrCysLKwsrCysLK0srSytLK0srSytLK0srSyuLK4sryywLLEssSyyLLIssyyzLLQstCy1LLUstSy2LLYstyy3LLcstyywLLAssCywLLAssCywLLAssCywLLAssCywLLAssCywLLAssCywLLAssCywLLAssCywLLAssCywLLAssCywLLAssCywLLAssCywLA==","b":"XCJTIkEiMSIwIkcigiLoIoIjcyTdJd0l3SXdJd0l0iLLIsIi1SLZIvQiLSOLIyAk/SSKJoomiiaKJoomdyNuIysjeCOUI7cj4iMeJBAluiWKJoomiiaKJoomAST5I/EjBSQjJFIkfySlJNslCieKJoomiiaKJoomaSRkJGAkbCSOJMckICWyJYkmCieKJoomiiaKJoomrSSpJKMkrCTOJBAlfiUqJlYnCieKJoomiiaKJoomyiTFJLwkwiTmJC8lryV6JvcnCieKJoomiiaKJoomyiTDJLYktyTYJCMlpSV6JjAoCieKJoomiiaKJtgkrSSkJJIkfySRJNckVCUeJpwnCieKJoomiiaKJjckgSR2JFkkPiRRJJIkCCWkJcYmCieKJoomiibLJNsjSyRBJCMkDiQiJF0ktyQ2JR0mCieKJoomiiY7JLQjEiQJJPIj4CPzIyEkXiTFJIMlCieKJoomiibzI58j1yPPI70jriO6I9Mj/yNYJPIkWCaKJoomaSTHI5gjmyOTI4EjcSNxI3wjoSPwI3okeCWKJoomFSSzI6IjYSNYI0MjKyMfIyUjSCOPIwUkyySKJrck6SOsI7YjLSMjIwkj5iLTItci+iI6I5QjMST8JT4kzyOvI9EjACP2ItkisSKcIp0itiLtIjYjqiMuJK0jvCO+I/sj4SLXIroikiJ7InUiiiK6IvgiRiOdI5gjeSORI84jziLGIqsijCJ3ImoieiKmItwiDSNNI3YjdCOZI/YjyiLEIqwilSKCImwifSKqItYi+SIuI18jgiO9Iy4k1iLQIr8ipyKQInsijCK+IuciCSM4I3EjtyMKJIMk8SLtItwiwCKfInwinCLaIg8jPSNvI7YjEyRwJPYkHiMaIwkj6iKzIpkiwiIFI0ojiCPLIyIkiiTrJKglXiNcI0ojJiP0Iu4iIiNkI7Ij/SNOJLEkISW1JaglryOvI58jhCOBI5AjxCMSJHQk8SSNJRwmISW1JaglaCRtJHckHyQ/JHsk3SR5JXQk8SSNJRwmISW1Jagl6STzJBglViWyJYMm3SR5JXQk8SSNJRwmISW1JagldSWFJbclHSZbJ4Mm3SR5JXQk8SSNJRwmISW1Jagl4yXsJSYmwybAKIMm3SR5JXQk8SSNJRwmISW1JaglJCYhJmAmLifAKIMm3SR5JXQk8SSNJRwmISW1JaglMyYwJngmQSfkKIMm3SR5JXQk8SSNJRwmISW1Jagl","f":"fC5zLlEuGi7cLZwtYC0pLdwsVixbK1srWytbK1sr3y6BLlwuKS7uLa0tbC1BLd0sQSzgKeAp4CngKeAp0y6ULnwuQS75LbEtZS1ZLdssLizgKeAp4CngKeAppi6aLokuTy7+La0tUy3vLGYsJyvgKeAp4CngKeAppi6ZLoIuSy7+LaUtNi2zLOYrJyvgKeAp4CngKeAprC6gLoQuTC4ALp0tHC13LGQrJyvgKeAp4CngKeApty6tLo8uWS4JLpktCS1GLOoqJyvgKeAp4CngKeApxy7FLrAuey4ZLp0t/ywiLIUqJyvgKeAp4CngKR4m1y7eLtcurC5OLq4t/ywWLIcqJyvgKeAp4CngKZwm4y7qLuouxy5rLsQtDi0sLOAqJyvgKeAp4CmuJeom5i7uLu4uxi5kLtgtNy1kLB8rJyvgKeAp4ClxJjQn2y7kLuIuuC5tLhQuqS0KLcsrJyvgKeAp4CnwJn8nwy7ELsIuuS60Ls8u0S6PLuotJyrgKeApYSZZJ7gnqy61Lsou9C46L28vbi87L8gu1i3gKeAp+SasJ+wnki6jLtAuHy9zL50vmi9uLwYvIC7gKTsmYyfqJw0oZC56LrIuES9aL3kvbS9EL9cu4C0sJwMnziclKB8oFy4tLmMusy7sLvsu5i6lLg0u2iyUKSMogyinKC0osy3ELektEC4pLicu9C2ILdUs1CssKvQoyijHKIcoQy1NLV0tZS1eLT0t/CyULAEsOitUKn4pMCn+KKUozyzTLNMsxyysLH8sPCzeK2Mr1ipEKsIpfikvKcEoVSxULEssMywOLNorlys+K9UqYyoHKsYplClIKcQo0SvSK8krrCt+K0Mr+iqgKkAq9CnNKb8pmilMKa8oSStMK1UrLiv1Kq0qVyr3KaQpfimMKZYpdykXKVUoTypmKmAqMSrxKQkqoSk2Kfoo5ij9KA0p7ChyKFUoZipnKjQqzCk9KaYosShbKBgo7CfoJ98n7ChyKFUoDivdKocqDyoNKRkoYichJxgo7CfoJ98n7ChyKFUo3iukKw4rjypQKUwnYichJxgo7CfoJ98n7ChyKFUosSxzLMQr+CrVKUwnYichJxgo7CfoJ98n7ChyKFUo9C/AL8cugSvPKUwnYichJxgo7CfoJ98n7ChyKFUoOTAMMIEvhC7PKUwnYichJxgo7CfoJ98n7ChyKFUoyjCVMNovMS+hLUwnYichJxgo7CfoJ98n7ChyKFUo"}}
+// Cheveux en meches : chaque meche est un ruban bombe qui suit le crane, puis tombe sur le dos ou la poitrine. Tout est calcule dans le telephone, rien a telecharger
+const GR = GRILLE[FEM ? 'f' : 'm'], [DA, DB, DF] = [GR.r, GR.b, GR.f].map(s => Float32Array.from(dec(s, Uint16Array), v => v / 1e4 - 1)), [HY, HZ] = GR.c, RAD = PI / 180
+const bil = (G, nx, ny, x, y) => {x = Math.min(nx - 1.001, Math.max(0, x)); y = Math.min(ny - 1.001, Math.max(0, y)); const i = x | 0, j = y | 0, a = x - i, b = y - j, k = j * nx + i; return (G[k] * (1 - a) + G[k + 1] * a) * (1 - b) + (G[k + nx] * (1 - a) + G[k + nx + 1] * a) * b}
+// Rayon du crane dans une direction (a : 0 devant, PI derriere ; e : hauteur), surface du dos et de la poitrine
+// Sans les oreilles, pour les cheveux tires et les cheveux courts
+const DO = DA.map((v, k) => {const j = k % 37, i = k - j; return j > 12 && j < 24 && k < 37 * 10 ? Math.min(v, mix(DA[i + 12], DA[i + 24], (j - 12) / 12) + .003) : v}); let DC = DA; const sansOr = f => {DC = DO; try {f()} finally {DC = DA}}
+const crane = (a, e) => bil(DC, 37, 29, Math.abs(a) / RAD / 5, (e / RAD + 50) / 5), dosZ = (x, y) => bil(DB, 15, 31, Math.abs(x) / .02, (y - .05) / .025), devZ = (x, y) => bil(DF, 15, 31, Math.abs(x) / .02, (y - .05) / .025)
+const dirv = (a, e) => [Math.sin(a * RAD) * Math.cos(e * RAD), Math.sin(e * RAD), Math.cos(a * RAD) * Math.cos(e * RAD)], unit = v => {const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]}
+const croix = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+let gr = 1; const alea = () => {gr = gr + 0x6D2B79F5 | 0; let t = Math.imul(gr ^ gr >>> 15, 1 | gr); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296}, jit = k => (alea() - .5) * 2 * k
+// Repousse un point hors du crane et du corps. L : [hauteur au-dessus du crane, 1 dans le dos ou 0 devant, ecart au corps]
+const hors = (p, of, dos, ob) => {
+ const x = p[0], y = p[1] - HY, z = p[2] - HZ, r = Math.hypot(x, y, z), e = Math.asin(y / r); if (e > -50 * RAD) {const R = crane(Math.atan2(x, z), e) + of; if (r < R) {const k = R / r; p[0] = x * k; p[1] = HY + y * k; p[2] = HZ + z * k}}
+ const w = sm(.77, .66, p[1]); if (w > 0) {if (dos) {const m = dosZ(p[0], p[1]) - ob; if (p[2] > m) p[2] = mix(p[2], m, w)} else {const m = devZ(p[0], p[1]) + ob; if (p[2] < m) p[2] = mix(p[2], m, w)}}}
+const CAP = 64000, BP = new Float32Array(CAP * 3), BN = new Float32Array(CAP * 3), BC = new Float32Array(CAP * 3), BT = new Float32Array(CAP * 3), BF = new Float32Array(CAP * 3), BO = new Uint8Array(CAP), BI = new Uint32Array(CAP * 6); let nV = 0, nI = 0, nM = 0
+// Un ruban le long de P. w : demi-largeur, t : bombe, ep : pointe (0 coupe nette, 1 pointue), s0 : ombre a la racine, li : balancement au bout, tw : torsion
+const LA = 5, ruban = (P, {w = .02, t = .006, ep = .8, de = .5, s0 = .5, s1 = 1, li = 0, tw = 0, te = 0, ra = .4, no = null, os = 0}) => {
+ const n = P.length; if (nV + n * LA > CAP) return; const id = nM++, br = te || 1 + jit(.13); let L = [0]; for (let i = 1; i < n; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1], P[i][2] - P[i - 1][2])); const LL = L[n - 1] || 1
+ for (let i = 0; i < n; i++) {
+  const p = P[i], a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], T1 = unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), hh = sm(.72, .86, p[1]), R1 = no ? no[i] : unit([p[0], (p[1] - HY) * hh, p[2] - mix(-.01, HZ, hh)])
+  let B = unit(croix(T1, R1)), N = croix(B, T1); if (tw) {const c = Math.cos(tw), s = Math.sin(tw), q = B; B = [0, 1, 2].map(k => q[k] * c + N[k] * s); N = [0, 1, 2].map(k => N[k] * c - q[k] * s)}
+  const u = L[i] / LL, l = w * (ra + (1 - ra) * sm(0, .16, u)) * (1 - ep * sm(de, 1, u) ** 1.3), bo = t * (.25 + .75 * sm(0, .2, u)) * (1 - ep * .7 * sm(de, 1, u)), om = mix(s0, s1, sm(0, .45, u)) * br
+  for (let j = 0; j < LA; j++) {
+   const f = (j - (LA - 1) / 2) / ((LA - 1) / 2), q = nV * 3, h = bo * (1 - 1.5 * f * f); for (let k = 0; k < 3; k++) BP[q + k] = p[k] + B[k] * l * f + N[k] * h
+   const nn = unit([0, 1, 2].map(k => N[k] * .62 + B[k] * f * .5 + R1[k] * .38)); BN[q] = nn[0]; BN[q + 1] = nn[1]; BN[q + 2] = nn[2]; const c = om * (1 - .34 * f * f); BC[q] = BC[q + 1] = BC[q + 2] = c
+   BT[q] = T1[0]; BT[q + 1] = T1[1]; BT[q + 2] = T1[2]; BF[q] = f * l / .02 + id * 7.31; BF[q + 1] = L[i] * 9; BF[q + 2] = li * sm(.76, .3, p[1]); BO[nV] = os
+   if (i && j) {const v = nV; BI[nI++] = v - LA - 1; BI[nI++] = v - LA; BI[nI++] = v - 1; BI[nI++] = v - LA; BI[nI++] = v; BI[nI++] = v - 1} nV++}}}
+// Chemin sur le crane entre trois directions, puis chute jusqu'a la hauteur « bas »
+const trace = ({d0, dm, d1, t0 = 0, t1 = 1, nA = 9, nB = 0, o0 = .002, o1 = .014, vol = 0, bas = 0, x1 = 0, dos = 1, ob = .014, re = 0, cr = .3}) => {
+ const P = [], of = []; for (let i = 0; i < nA; i++) {const t = mix(t0, t1, i / (nA - 1)), s = 1 - t, d = unit([0, 1, 2].map(k => s * s * d0[k] + 2 * s * t * dm[k] + t * t * d1[k])), a = Math.atan2(d[0], d[2]), e = Math.asin(d[1]), v = (t - t0) / (1 - t0 || 1), h = mix(o0, o1, sm(0, cr, v)) + vol * Math.sin(PI * Math.min(1, v * 1.08)), R = crane(a, e) + h; of.push(h); P.push([d[0] * R, HY + d[1] * R, HZ + d[2] * R])}
+ if (nB) {const E = P[nA - 1]; for (let i = 1; i <= nB; i++) {const t = i / nB; P.push([mix(E[0], x1, sm(0, 1, t)), mix(E[1], bas, t), E[2]]); of.push(o1)}
+  for (let g = 0; g < 7; g++) {for (let i = 2; i < P.length - 1; i++) for (let k = 0; k < 3; k++) P[i][k] += .5 * ((P[i - 1][k] + P[i + 1][k]) / 2 - P[i][k]); for (let i = 1; i < P.length; i++) hors(P[i], of[i], dos, ob)}
+  if (re) for (let i = nA; i < P.length; i++) {const t = sm(.45, 1, (i - nA + 1) / nB) * re; P[i][0] *= 1 - t; P[i][2] = mix(P[i][2], HZ - .05, t)}}
+ return P}
+// Ondulations et boucles, ajoutees au chemin
+const onde = (P, A, k, ph, he = 0, de = .12) => {
+ let s = 0, L = 0; for (let i = 1; i < P.length; i++) L += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1], P[i][2] - P[i - 1][2]); const Q = P.map((p, i) => {const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], T1 = unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), hh = sm(.72, .86, p[1]), R1 = unit([p[0], (p[1] - HY) * hh, p[2] - mix(-.01, HZ, hh)]), B = unit(croix(T1, R1)), N = croix(B, T1)
+  if (i) s += Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1], p[2] - P[i - 1][2]); const e = A * sm(de, de + .35, s / L), w = s / k * PI * 2 + ph, c = Math.sin(w) * e, d = (he ? Math.cos(w) * he : .3 * Math.cos(w * .5)) * e + e * (he ? .8 : .3); return [p[0] + B[0] * c + N[0] * d, p[1] + B[1] * c + N[1] * d, p[2] + B[2] * c + N[2] * d]}); return Q}
+const fin = (P, m) => {const c = new T.CatmullRomCurve3(P.map(p => new T.Vector3(...p))); return Array.from({length: m}, (_, i) => c.getPoint(i / (m - 1)).toArray())} // chemin plus fin, pour les boucles
+// Cheveux separes par une raie. x0 : place de la raie ; v va du front (0) a la nuque (1)
+const raie = o => {
+ const {x0 = 0, m = 15, co = 3, bas = .42, w = .021, vol = .014, of = .018, dev = .28, A0 = 60, nB = 9, on = 0, ol = .16, he = 0, nf = 0, re = 0, ep = .75, de = .55, pf = lisiere(0) + 2, pc = 122, nc = 5, li = 1, bo = 9, ex = -28, am = 45, serr = .94, jb = .028, t = .007, gauche = 1, droite = 1} = o
+ for (const s of [-1, 1]) for (let k = 0; k < co; k++) for (let j = 0; j < m; j++) {
+  const r = s < 0 ? gauche : droite; if (r === 0) continue; const v = Math.min(1, Math.max(0, (j + .5 + (k % 2) * .5 + jit(.22)) / m)), q = Math.min(1, v / .62), psi = mix(pf, pc, q) * RAD, bk = sm(.6, 1, v), d0 = unit([x0 * (1 - .5 * q) + s * (.012 + bk * (v - .6) * .3), Math.sin(psi), Math.cos(psi)]), aE = mix(A0, 178, v ** .86), front = v < dev
+  const P = trace({d0, dm: dirv(s * mix(am, 172, v ** .9), mix(33, 42, sm(0, .3, v))), d1: dirv(s * aE, ex + jit(3)), t0: k ? .16 + .5 * (k / co) : 0, o0: k ? .001 : .003, o1: of * (1 - k / co * .72) + jit(.002), vol: vol * (1 - k / co) * mix(.3, 1, sm(0, .3, v)), nA: k ? 7 : 10, nB, bas: bas + jit(jb) + (front ? .05 : .025 * Math.abs(v - 1) * 2), x1: s * (front ? mix(.088, .125, v / dev) : Math.abs(crane(aE * RAD, -28 * RAD) * Math.sin(aE * RAD) * .9) * serr + .004), dos: +!front, ob: .010 + .012 * (1 - k / co), re})
+  const Q = nf ? fin(P, nf) : P; ruban(on ? onde(Q, on * (1 + jit(.2)), ol * (1 + jit(.08)), he ? alea() * 6 : v * 5 + (s > 0 ? 0 : 1.2) + jit(.35), he) : Q, {w: w * (k ? 1.12 : 1) * (1 + jit(.12)), t, ep, de, s0: k ? .34 : .52, s1: k ? .62 + .1 * (co - k) : 1, li, tw: jit(.14)})}
+ for (let k = 2; k--;) for (let j = 0; j < nc; j++) {const f = nc > 1 ? j / (nc - 1) * 2 - 1 : 0, P = trace({d0: unit([x0 * .5 + f * .05, Math.sin((pc - 14) * RAD), Math.cos((pc - 14) * RAD)]), dm: dirv(180 - f * 10, 42), d1: dirv(180 - f * 14, ex + jit(2)), o0: .004, o1: of * (k ? .6 : 1.05), vol: vol * (k ? .5 : 1), nA: 9, nB, bas: bas + jit(jb), x1: f * .035, re}), Q = nf ? fin(P, nf) : P
+  ruban(on ? onde(Q, on * (1 + jit(.2)), ol, he ? alea() * 6 : 5 + jit(.4), he) : Q, {w: w * 1.05, t, ep, de, s0: k ? .4 : .6, s1: k ? .7 : 1, li, tw: jit(.1)})}
+ if (bo) bord({n: bo, of: .004})}
+// Racines le long du front et des tempes : comble le vide sous les meches de devant
+const bord = ({n = 9, a0 = 4, a1 = 88, of = .004, w = .015, rec = 60}) => {for (const s of [-1, 1]) for (let j = 0; j < n; j++) {const u = (j + .5) / n, a = mix(a0, a1, u), e = lisiere(a) + 1; ruban(trace({d0: dirv(s * a, e), dm: dirv(s * (a + rec * .42), e + mix(14, 5, u)), d1: dirv(s * (a + rec), mix(14, -16, u)), nA: 8, o0: -.001, o1: of, vol: .002}), {w: w * (1 + jit(.15)), t: .003, ep: .5, de: .6, s0: .55, s1: .8, ra: .55})}}
+// Frange : du dessus de la tete vers les sourcils. ba : balayee sur le cote
+const frange = ({m = 11, e1 = 12, co = 2, ba = 0, la = 36, w = .0155, of = .015, ps = 80, ep = .55, ec = .24}) => {for (let k = co; k--;) for (let j = 0; j < m; j++) {const f = mix(-1, 1, (j + .5 + (k ? .5 : 0) + jit(.2)) / m), a = f * la; ruban(trace({d0: unit([f * ec, Math.sin(ps * RAD), Math.cos(ps * RAD)]), dm: dirv(a * .72 + ba * .3, 52), d1: dirv(a + ba, e1 - Math.abs(f) ** 2 * 10 + jit(1.6)), nA: 9, o0: .006, o1: of * (k ? .55 : 1), vol: .006}), {w, t: .006, ep, de: .62, s0: k ? .4 : .7, s1: k ? .7 : 1.03})}}
+// Tout tire vers un noeud (queue de cheval, chignon, tresse)
+const lisiere = a => {const z = Math.abs(a) * RAD, X0 = [0, .45, .75, .98, 1.15, 1.4, 1.75, 2.2, 3.15], Y0 = [.066, .064, .052, .024, -.004, -.02, -.022, -.05, -.064]; let i = 0; while (i < 7 && z > X0[i + 1]) i++; const y = EY[1] + mix(Y0[i], Y0[i + 1], Math.min(1, (z - X0[i]) / (X0[i + 1] - X0[i]))) * K0.HG - HY; let e = 0; for (let g = 0; g < 6; g++) e = Math.asin(Math.max(-.9, Math.min(.95, y / crane(a * RAD, e)))); return e / RAD}
+const tire = ({K, m = 46, of = .012, vol = .006, w = .0165, cote = 0, lev = 16}) => {const kd = unit([K[0], K[1] - HY, K[2] - HZ]); for (let k = 2; k--;) for (let j = 0; j < m; j++) {const u = (j + .5 * k + jit(.2)) / m, ra = cote && u > .56, a = cote ? cote * (ra ? 90 : mix(3, 174, Math.max(0, u) / .56)) : u * 360 - 180, ps = mix(lisiere(0) + 3, 172, (u - .56) / .44) * RAD, d0 = ra ? unit([cote * (.012 + .06 * k), Math.sin(ps), Math.cos(ps)]) : dirv(a, lisiere(a) + (k ? 14 : 3)), fr = Math.max(0, d0[2]), md = unit([d0[0] + kd[0] * .8 + (cote ? cote * .8 * fr : 0), d0[1] + kd[1] * .8 + (cote ? .62 * fr : lev / 50 * Math.max(0, Math.cos(a * RAD))), d0[2] + kd[2] * .8 + (cote ? .25 * fr : 0)]); ruban(trace({d0, dm: md, d1: kd, t1: .97, nA: 11, o0: k ? .001 : -.002, o1: of * (k ? .5 : 1), vol: vol * (1 + jit(.3)), cr: .4}), {w: w * (1 + jit(.15)), t: .0045, ep: .55, de: .55, s0: k ? .4 : .6, s1: k ? .6 : 1, ra: .3})}
+ // cheveux fins entre les meches, pour une lisiere naturelle
+ const nf = Math.round(m * (cote ? 1.1 : 2)); for (let j = 0; j < nf; j++) {const u = (j + .5 + jit(.3)) / nf, a = cote ? cote * mix(3, 174, u) : u * 360 - 180, d0 = dirv(a, lisiere(a) + 4 + jit(2)), fr = Math.max(0, d0[2]), md = unit([d0[0] + kd[0] * .8 + (cote ? cote * .8 * fr : 0), d0[1] + kd[1] * .8 + (cote ? .62 * fr : lev / 50 * Math.max(0, Math.cos(a * RAD))), d0[2] + kd[2] * .8 + (cote ? .25 * fr : 0)]); ruban(trace({d0, dm: md, d1: kd, t1: .4, nA: 6, o0: 0, o1: of * .55}), {w: .0085 * (1 + jit(.2)), t: .002, ep: .6, de: .5, s0: .5, s1: .8, ra: .35})}}
+// Meches courtes plantees une a une. dir : sens de coiffage, L : longueur, le : leve
+const semis = (esp, f) => {const r = []; for (const v of C0.meches) if ((!f || f(v)) && !r.some(q => (q[0] - v[0]) ** 2 + (q[1] - v[1]) ** 2 + (q[2] - v[2]) ** 2 < esp * esp)) r.push(v); return r}
+// La meche avance sur le crane en suivant le sens de coiffage. L : longueur, le : hauteur au bout (metres)
+const nq = p => [p[0] / .14, (p[1] - HY) / .15, (p[2] - HZ) / .17], coule = (R0, {dir, L, le, w = .013, n = 7, t = .005, ep = .8, de = .4, s0 = .5, s1 = 1.02, on = 0, ol = .05, he = 0, tr = .22, ra = .6}) => {for (const v of R0) {
+ const q0 = nq(v), l = L(q0, v) * (1 + jit(.2)); if (l < .008) continue; const h = le(q0, v) * (1 + jit(.35)), dl = l / (n - 1), j0 = jit(tr), P = []; let p = [v[0], v[1], v[2]]
+ for (let i = 0; i < n; i++) {const u = i / (n - 1), d = unit([p[0], p[1] - HY, p[2] - HZ]), R = crane(Math.atan2(d[0], d[2]), Math.asin(d[1])) + .001 + h * (1.5 * u - .5 * u * u); P.push([d[0] * R, HY + d[1] * R, HZ + d[2] * R]); const g = dir(nq(p), v), k = g[0] * d[0] + g[1] * d[1] + g[2] * d[2], T1 = unit([g[0] - d[0] * k, g[1] - d[1] * k, g[2] - d[2] * k]), B = croix(d, T1), D = unit([T1[0] + B[0] * j0, T1[1] + B[1] * j0, T1[2] + B[2] * j0]); p = [0, 1, 2].map(c => P[i][c] + D[c] * dl)}
+ ruban(on ? onde(P, on * (1 + jit(.25)), ol, alea() * 6, he, 0) : P, {w: w * (1 + jit(.2)), t, ep, de, s0, s1, ra})}}
+// Queue, tresse et chignon : rubans enroules autour d'un axe, accroches a l'os « queue » qui se balance
+const cadre = P => P.map((p, i) => {const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], D = unit([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), A = unit([1 - D[0] * D[0], -D[0] * D[1], -D[0] * D[2]]); return [A, croix(D, A)]})
+const courbe = (L, n) => {const c = new T.CatmullRomCurve3(L.map(p => new T.Vector3(...p))); return Array.from({length: n}, (_, i) => c.getPointAt(i / (n - 1)).toArray())}
+const queueR = (L, R0, {m = 15, n = 15, w = .017, on = 0, ol = .14, os = OQ, pr = null} = {}) => {const C = courbe(L, n), F = cadre(C), prof = pr || (u => (sm(0, .18, u) * .66 + .34) * (1 - .92 * sm(.5, 1, u))); for (let k = 2; k--;) for (let j = 0; j < (k ? m - 5 : m); j++) {const a0 = (j + .5 * k + jit(.2)) / (k ? m - 5 : m) * PI * 2, no = [], fi = 1 - Math.abs(jit(.16)), P = C.map((c, i) => {const u = i / (n - 1), r = R0 * prof(u) * (k ? .62 : 1), a = a0 + u * .5 + (on ? Math.sin(u / ol * PI * 2 * .3 + 1) * .25 : 0), [A, B] = F[i], q = [0, 1, 2].map(x => A[x] * Math.cos(a) + B[x] * Math.sin(a)); no.push(q); const o = on ? on * sm(.1, .4, u) * Math.sin(u / ol * PI * 2 * .3 + (j % 3) * .5) : 0; return [0, 1, 2].map(x => C[Math.min(n - 1, i)][x] + q[x] * (r + o * .4) + A[x] * o)})
+  ruban(fi < 1 ? P.slice(0, Math.max(6, Math.round(n * fi))) : P, {w: w * (1 + jit(.15)), t: .005, ep: .85, de: .5, s0: .6, s1: k ? .7 : 1, ra: .55, no, os})}}
+const tresseR = (L, R0, {tours = 6, os = OQ, n = 0, w = .019} = {}) => {n ||= tours * 9; const C = courbe(L, n), F = cadre(C); for (let k = 0; k < 3; k++) for (let b = 0; b < 2; b++) {const no = [], P = C.map((c, i) => {const u = i / (n - 1), h = u * tours * PI * 2 + k * PI * 2 / 3, r = R0 * (1 - .45 * sm(.5, 1, u)) * mix(.75, 1, sm(0, .1, u)), [A, B] = F[i], x = Math.sin(h) * r, z = Math.sin(h * 2) * r * .42 * (b ? -1 : 1) + (b ? -r * .3 : r * .3); no.push([0, 1, 2].map(q => B[q] * (b ? -1 : 1) + A[q] * Math.sin(h) * .5)); return [0, 1, 2].map(q => c[q] + A[q] * x + B[q] * z)}); ruban(P, {w: w * (1 - .1 * b), t: .009, ep: .35, de: .9, s0: .8, s1: 1, ra: .8, li: os ? 0 : .8, no, os})}
+ const E = C[n - 1], G = C[n - 3], D = unit([0, 1, 2].map(k => E[k] - G[k])); for (let j = 0; j < 7; j++) {const a = j / 7 * PI * 2, [A, B] = F[n - 1], q = [0, 1, 2].map(k => A[k] * Math.cos(a) + B[k] * Math.sin(a)), P = Array.from({length: 6}, (_, i) => {const u = i / 5; return [0, 1, 2].map(k => E[k] + D[k] * u * .055 + q[k] * R0 * (.2 + .5 * Math.sin(u * 2.2)))}); ruban(P, {w: .009, t: .003, ep: .9, de: .4, s0: .8, s1: 1, li: os ? 0 : .8, no: P.map(() => q), os})} return [E, D]}
+const chignonR = (C, D, R0, os = OQ) => {const A = unit(croix(D, [1, .1, 0])), B = croix(D, A), n = 22; for (let j = 0; j < 13; j++) {const inc = mix(.18, 1.35, (j % 7) / 6) * (j % 2 ? 1 : -1), a0 = j * 2.4, no = [], P = Array.from({length: n}, (_, i) => {const u = i / (n - 1), a = a0 + u * PI * 1.35, l = Math.sin(u * PI) * inc, h = unit([0, 1, 2].map(k => (A[k] * Math.cos(a) + B[k] * Math.sin(a)) * Math.cos(l) + D[k] * Math.sin(l))); no.push(h); const r = R0 * (1 + .05 * Math.sin(j * 1.7) - .1 * Math.cos(u * PI * 2) ** 8); return [0, 1, 2].map(k => C[k] + h[k] * r * (1 - .16 * Math.abs(h[0] * D[0] + h[1] * D[1] + h[2] * D[2])))}); ruban(P, {w: .021, t: .009, ep: .5, de: .75, s0: .75, s1: 1, ra: .5, no, os})}}
+const VIO = new T.Color('#8b4dff'), elast = (C, D, r, w, os = OQ) => {const A = unit(croix(D, [1, .1, 0])), B = croix(D, A), n = 20, m = 7, v0 = nV; for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) {const a = i / n * PI * 2, b = j / m * PI * 2, h = [0, 1, 2].map(k => A[k] * Math.cos(a) + B[k] * Math.sin(a)), N = [0, 1, 2].map(k => h[k] * Math.cos(b) + D[k] * Math.sin(b)), q = nV * 3; for (let k = 0; k < 3; k++) {BP[q + k] = C[k] + h[k] * r + N[k] * w; BN[q + k] = N[k]; BT[q + k] = B[k]; BF[q + k] = 0} BC[q] = VIO.r; BC[q + 1] = VIO.g; BC[q + 2] = VIO.b; BO[nV] = os; if (i && j) {const v = nV; BI[nI++] = v - m - 2; BI[nI++] = v - 1; BI[nI++] = v - m - 1; BI[nI++] = v - m - 1; BI[nI++] = v - 1; BI[nI++] = v} nV++}}
+// Les coiffures. Chaque nom est ce qui est enregistre dans l'apparence (look.hair)
+const queueH = () => [C0.noeud.p, C0.noeud.n], haut = () => {let m = -9, b; for (let e = 20; e < 90; e += 2) {const R = crane(PI, e * RAD) + .008, y = HY + R * Math.sin(e * RAD), z = HZ - R * Math.cos(e * RAD), q = y * .8 - z * .6; if (q > m) {m = q; b = [0, y, z]}} return [b, [0, .8, -.6]]}
+let noeud = null, bouts = [] // [point, direction] de l'attache, si la coiffure en a une ; bouts des tresses
+const au = (k, y = 0) => [0, 1, 2].map(i => noeud[0][i] + noeud[1][i] * k + (i === 1 ? y : 0))
+// Cheveux courts : epi au sommet, meches qui s'en ecartent
+const EPI = [.12, .86, -.52], rayon = q => [q[0] - EPI[0], q[1] - EPI[1], q[2] - EPI[2]], dessus = q => sm(.35, .8, q[1])
+// Coupes courtes : les meches partent du dessus, les cotes sont peints. m : hauteur ou elles commencent, de profil
+const HAUTM = [[0, 45, 60, 76, 110, 135, 180], [0, .078, .074, .064, .062, .05, .045]], plante = (esp, k = 1) => {const f = tab(...HAUTM), r = semis(esp, v => v[1] - EY[1] > f(angl(Math.abs(v[0]), v[2])) * k); for (let a = -56; a <= 56; a += 5) {let e = 0; const y = EY[1] + LCH(Math.abs(a)) + .007 - HY; for (let g = 0; g < 6; g++) e = Math.asin(Math.min(.95, y / crane(a * RAD, e))); const R = crane(a * RAD, e), d = dirv(a, e / RAD); r.push([d[0] * R, HY + d[1] * R, HZ + d[2] * R])} return r}
+const raieC = () => {const r = []; for (let e = 46; e < 130; e += 2.7) for (const s of [-1, 1]) {const d = unit([.3, Math.sin(e * RAD), Math.cos(e * RAD)]); let p; for (let g = 0; g < 5; g++) {const R = crane(Math.atan2(d[0], d[2]), Math.asin(Math.min(.999, d[1]))); p = [d[0] * R, HY + d[1] * R, HZ + d[2] * R]; d[0] = ((.4 - .3 * sm(0, -.7, nq(p)[2])) * .14 + s * .0015) / R} r.push(p)} return r}
+const COIF = {
+ ras: null,
+ long: () => raie({m: 16, co: 3, bas: .4, nB: 10}),
+ ondule: () => raie({x0: .16, m: 15, co: 3, bas: .43, nB: 10, nf: 24, on: .013, ol: .15, w: .023, vol: .02, of: .02}),
+ carre: () => raie({x0: .1, m: 17, co: 3, bas: .715, nB: 5, ep: .1, de: .8, w: .02, vol: .02, of: .02, jb: .008}),
+ frange: () => {raie({m: 16, co: 3, bas: .5, nB: 8, dev: .18, ep: .3}); frange({m: 14, la: 47, e1: 13})},
+ boucle: () => raie({x0: .12, m: 17, co: 4, bas: .58, nB: 7, nf: 28, on: .016, ol: .085, he: 1, w: .0165, vol: .034, of: .03, jb: .045, t: .009}),
+ tresse: () => {noeud = queueH(); sansOr(() => tire({K: noeud[0]})); bouts = [tresseR([au(-.005), au(.045, .012), au(.075, -.05), au(.065, -.18), au(.035, -.36)], .03)]; elast(au(.012), noeud[1], .026, .009); elast(...bouts[0], .014, .007)},
+ tresses: () => {for (const s of [-1, 1]) {const kd = dirv(s * 128, -36), R = crane(128 * RAD, -36 * RAD) + .012, K = [kd[0] * R, HY + kd[1] * R, HZ + kd[2] * R]; sansOr(() => tire({K, cote: s, m: 44})); const y = .42, x = s * .135; bouts.push(tresseR([K, [s * .125, K[1] - .05, K[2] + .012], [s * .142, .68, .035], [s * .14, .61, Math.max(devZ(.14, .61), .05) + .03], [x, .52, devZ(.135, .52) + .032], [x, y, devZ(.135, y) + .034]], .026, {os: 0, tours: 6, w: .017})); elast(K, unit([s * .3, -1, .2]), .026, .008, 2); elast(...bouts[bouts.length - 1], .013, .0065, 1)}},
+ pony: () => {noeud = queueH(); sansOr(() => tire({K: noeud[0]})); queueR([au(-.01), au(.05, .02), au(.095, -.04), au(.09, -.17), au(.06, -.33)], .05); elast(au(.016), noeud[1], .026, .0095)},
+ bun: () => {noeud = haut(); sansOr(() => tire({K: noeud[0]})); chignonR(au(.05), noeud[1], .06); elast(au(.014), noeud[1], .042, .011)},
+ garconne: () => {sansOr(() => coule(plante(.016, .72), {dir: q => [rayon(q)[0] * 1.2, rayon(q)[1], rayon(q)[2] + .25], L: q => mix(.042, .1, dessus(q)) * sm(-1.3, -.5, q[1]), le: q => mix(.006, .02, dessus(q)), w: .0145, n: 8})); frange({m: 11, e1: 18, ba: 18, la: 34, co: 2, ps: 62, ec: .34, ep: .85, of: .02})},
+ lisse: () => sansOr(() => coule(plante(.0148), {dir: q => [rayon(q)[0] * .9 - .12 * dessus(q), rayon(q)[1], rayon(q)[2] + .25], L: q => mix(.036, .082, dessus(q)), le: q => mix(.002, .017, dessus(q)), w: .0125, n: 8, ep: .75, de: .5, tr: .2})),
+ arriere: () => sansOr(() => coule(plante(.016), {dir: q => [q[0] * .3, .15 - .8 * (1 - dessus(q)), -1], ep: .7, de: .5, L: q => mix(.036, .11, dessus(q)), le: q => mix(.003, .013, dessus(q)) + .022 * sm(.3, .85, q[2]) * dessus(q), w: .0145, n: 9, tr: .12})),
+ cote: () => sansOr(() => coule([...plante(.016), ...raieC()], {dir: q => {const b = sm(0, -.7, q[2]), d = q[0] > .4 - .3 * b; return [mix(d ? .7 : -1, q[0] * .5, b), mix(d ? -1 : -.1 - .9 * (1 - dessus(q)), -1, b), mix(d ? -.2 : .12, -.5, b)]}, L: q => mix(.036, .11, dessus(q)), le: q => mix(.002, .02, dessus(q)), w: .0145, n: 9, tr: .12, ep: .7, de: .5})),
+ milong: () => raie({x0: .07, m: 16, co: 3, bas: .72, nB: 5, nf: 15, on: .008, ol: .16, w: .021, vol: .02, of: .019, ep: .7, jb: .025, A0: 82, am: 66, dev: 0, bo: 0, ex: -30}),
+ boucles: () => sansOr(() => coule(plante(.0185), {dir: q => [rayon(q)[0], rayon(q)[1], rayon(q)[2] + .3], L: q => mix(.034, .105, dessus(q)), le: q => mix(.007, .034, dessus(q)), w: .0135, n: 17, on: .0125, ol: .056, he: 1, t: .009, tr: .8, ep: .55, de: .7}))
+}
+// Matiere : fins reflets qui suivent la meche, racines sombres, lisere violet comme le reste du personnage
+const uVent = {value: new T.Vector2()}, soie = M('#17100d', .5); soie.vertexColors = true; soie.side = T.DoubleSide; soie.envMapIntensity = .3
+soie.onBeforeCompile = s => {Object.assign(s.uniforms, {uRim, uQ, uVent})
+ s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 tang, fil; uniform vec2 uVent; varying vec3 vTg, vFi;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += vec3(uVent.x, 0., uVent.y * (position.z > 0. ? 1. : -1.)) * fil.z;').replace('#include <skinnormal_vertex>', '#include <skinnormal_vertex>\nvec3 tg = tang;\n#ifdef USE_SKINNING\ntg = vec4(skinMatrix * vec4(tg, 0.)).xyz;\n#endif\nvTg = normalMatrix * tg; vFi = fil;')
+ s.fragmentShader = s.fragmentShader.replace('#include <normal_pars_fragment>', `#include <normal_pars_fragment>
+ varying vec3 vTg, vFi; uniform vec3 uRim; uniform float uQ;
+ float hs(vec2 p) {vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z);}
+ float nh(vec2 p) {vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hs(i), hs(i + vec2(1, 0)), f.x), mix(hs(i + vec2(0, 1)), hs(i + vec2(1, 1)), f.x), f.y);}`)
+ .replace('#include <color_fragment>', '#include <color_fragment>\nfloat fi = uQ > .5 ? nh(vec2(vFi.x * 13., vFi.y * .35)) * .65 + nh(vec2(vFi.x * 31., vFi.y * .6)) * .35 : .5; float el = step(.15, abs(vColor.b - vColor.r)); diffuseColor.rgb = mix(diffuseColor.rgb * (.62 + .76 * fi), vColor.rgb, el);')
+ .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(vNormal); {vec3 vv = normalize(vViewPosition); float nv = dot(normal, vv); if (nv < .15) normal = normalize(normal + vv * (.15 - nv));}')
+ .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+ vec3 Vv = normalize(vViewPosition), Tt = normalize(vTg + normal * ((fi - .5) * .7 + .12)), Tu = normalize(vTg + normal * ((fi - .5) * .9 - .22)), Hh = normalize(directionalLights[0].direction + Vv); float nl = clamp(dot(normal, directionalLights[0].direction) * .8 + .35, 0., 1.), a1 = dot(Tt, Hh), a2 = dot(Tu, Hh);
+ float k1 = pow(max(0., 1. - a1 * a1), 90.), k2 = pow(max(0., 1. - a2 * a2), 22.); totalEmissiveRadiance += (1. - el) * nl * smoothstep(.45, 1., vColor.r) * (mix(vec3(1., .96, .9), diffuseColor.rgb / max(.02, max(diffuseColor.r, diffuseColor.b)), .6) * k1 * .1 + (diffuseColor.rgb * 1.5 + .012) * k2 * .55);
+ float fr = pow(1. - clamp(dot(normal, Vv), 0., 1.), 3.); totalEmissiveRadiance += uRim * fr * .13 * (.55 + .45 * normal.y) * vColor.r;`)}
+soie.customProgramCacheKey = () => 'soie'
+qo.position.set(0, EY[1] + .01 - .7, head.position.z)
+const chev = new T.SkinnedMesh(new T.BufferGeometry(), soie); chev.castShadow = chev.receiveShadow = true; chev.frustumCulled = false; man.add(chev); chev.bind(skel, new T.Matrix4())
+let faite = null
+const coupe = k => {
+ if (k === faite) return; faite = k; chev.visible = !!COIF[k]; if (!COIF[k]) return; nV = nI = nM = 0; gr = 11; noeud = null; bouts = []; COIF[k]()
+ const g = new T.BufferGeometry(), A = (n, B) => g.setAttribute(n, new T.BufferAttribute(B.slice(0, nV * 3), 3)); A('position', BP); A('normal', BN); A('color', BC); A('tang', BT); A('fil', BF); g.setIndex(new T.BufferAttribute(BI.slice(0, nI), 1))
+ const si = new Uint8Array(nV * 4), sw = new Float32Array(nV * 4); for (let i = 0; i < nV; i++) {if (BO[i]) {si[i * 4] = BO[i]; sw[i * 4] = 1; continue} const y = BP[i * 3 + 1], w = sm(.63, .8, y); si[i * 4] = 2; si[i * 4 + 1] = 1; sw[i * 4] = w; sw[i * 4 + 1] = 1 - w}
+ g.setAttribute('skinIndex', new T.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new T.BufferAttribute(sw, 4)); chev.geometry.dispose(); chev.geometry = g
+ if (noeud) {queue.position.fromArray(noeud[0]).sub(qo.position); queue.position.y -= .7; skel.boneInverses[OQ].makeTranslation(-noeud[0][0], -noeud[0][1], -noeud[0][2])}}
+
+// Traits du visage : la tete de base est deplacee doucement autour de quelques reperes. Sans choix, elle reste exactement comme avant
+const TG0 = tete.geometry, TP = TG0.attributes.position, TN = TG0.attributes.normal, TB = TG0.morphAttributes.position[0], P0 = TP.array.slice(), N0 = TN.array.slice(), B0 = TB.array.slice(), TI0 = TG0.index.array, NT = TP.count
+const LV = FEM ? [.8187, .038, .0155, .0215, 3.2] : [.8235, .051, .0148, .021, 1.4], NZ = FEM ? [.8692, .2644] : [.8773, .2506], MB = EY[1] - .165 // levres (ligne, demi-largeur, haut, bas, courbe), bout du nez, menton
+const PO = new Float32Array(NT * 3); // par point : barbe, trait de paupiere, cheveux courts
+ {const m = new Float32Array(32), at = i => Math.min(30.99, Math.max(0, ((Math.abs(P0[i * 3]) - EY[0]) / ER + 1.3) / 2.6 * 31)); for (let i = 0; i < NT; i++) {const c = Math.round(at(i)); m[c] = Math.max(m[c], -B0[i * 3 + 1])} for (let i = 0; i < NT; i++) {const c = at(i), j = c | 0, f = c - j, b = -B0[i * 3 + 1]; PO[i * 3 + 1] = b > .0004 ? b / (m[j] * (1 - f) + m[j + 1] * f || 1) : 0}}
+TG0.setAttribute('pos0', new T.BufferAttribute(P0, 3)); const poA = new T.BufferAttribute(PO, 3); TG0.setAttribute('marq', poA); const CL = new Float32Array(NT * 3), clA = new T.BufferAttribute(CL, 3); TG0.setAttribute('cli', clA)
+const facettes = P => {const n = new Float32Array(NT * 3); for (let i = 0; i < TI0.length; i += 3) {const a = TI0[i] * 3, b = TI0[i + 1] * 3, c = TI0[i + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; for (const q of [a, b, c]) {n[q] += x; n[q + 1] += y; n[q + 2] += z}} for (let i = 0; i < n.length; i += 3) {const l = Math.hypot(n[i], n[i + 1], n[i + 2]) || 1; n[i] /= l; n[i + 1] /= l; n[i + 2] /= l} return n}
+let F0 = null
+const cl = (a, r) => Math.exp(-((a / r) ** 2)), plat = (a, r) => Math.exp(-((a / r) ** 4))
+// Chaque trait : (v : x positif, y, z ; v[3] multiplie la largeur, v[4] et v[5] s'ajoutent en hauteur et en profondeur)
+const FORME = {
+ rond: (x, y, z, v) => {const m = cl(y - (MB + .008), .032) * sm(.09, .17, z); v[3] += .125 * cl(x - .1, .05) * cl(y - (EY[1] - .105), .05) * cl(z - .13, .08) + .17 * m; v[4] += .013 * cl(y - MB, .034) * sm(.07, .17, z)},
+ carre: (x, y, z, v) => {v[3] += .15 * cl(x - .095, .045) * cl(y - (EY[1] - .122), .04) * cl(z - .1, .07) + .24 * cl(y - (MB + .008), .03) * sm(.1, .18, z); v[4] -= .003 * cl(y - MB, .03) * sm(.1, .18, z)},
+ fin: (x, y, z, v) => {v[3] -= .1 * cl(x - .1, .055) * cl(y - (EY[1] - .1), .055) * cl(z - .12, .08) + .06 * cl(y - (MB + .01), .035) * sm(.09, .17, z); v[4] -= .005 * cl(y - MB, .035) * sm(.07, .17, z)},
+ coeur: (x, y, z, v) => {v[3] += .055 * cl(x - .11, .045) * cl(y - (EY[1] - .04), .035) * cl(z - .13, .07) - .1 * cl(x - .09, .05) * cl(y - (EY[1] - .125), .045) * cl(z - .11, .08) - .24 * cl(y - (MB + .004), .032) * sm(.1, .18, z); v[4] -= .005 * cl(y - MB, .03) * sm(.09, .17, z)},
+ long: (x, y, z, v) => {v[4] -= .017 * sm(EY[1] - .06, MB + .02, y) * sm(MB - .075, MB - .02, y) * sm(.05, .15, z); v[3] -= .035 * cl(y - (EY[1] - .1), .06) * sm(.05, .13, z)}}
+const NEZ = {
+ fin: (x, y, z, v) => {v[3] -= .3 * cl(x, .034) * cl(y - (NZ[0] - .002), .024) * sm(NZ[1] - .06, NZ[1] - .03, z) + .16 * cl(x, .02) * cl(y - (NZ[0] + .034), .026) * sm(NZ[1] - .06, NZ[1] - .03, z)},
+ large: (x, y, z, v) => {v[3] += .34 * cl(x, .036) * cl(y - (NZ[0] - .005), .02) * sm(NZ[1] - .06, NZ[1] - .03, z); v[5] -= .003 * cl(x, .02) * cl(y - NZ[0], .02) * sm(NZ[1] - .04, NZ[1] - .02, z)},
+ petit: (x, y, z, v) => {const w = cl(x, .034) * cl(y - NZ[0], .03) * sm(NZ[1] - .05, NZ[1], z); v[5] -= .013 * w; v[4] += .004 * w; v[3] -= .14 * w},
+ trousse: (x, y, z, v) => {v[4] += .0095 * cl(x, .024) * cl(y - (NZ[0] - .004), .019) * sm(NZ[1] - .035, NZ[1] - .005, z); v[5] -= .0065 * cl(x, .016) * cl(y - (NZ[0] + .03), .018) * sm(NZ[1] - .05, NZ[1] - .02, z)},
+ busque: (x, y, z, v) => {v[5] += .0066 * cl(x, .013) * cl(y - (NZ[0] + .032), .018) * sm(NZ[1] - .06, NZ[1] - .03, z) + .003 * cl(x, .02) * cl(y - NZ[0], .02) * sm(NZ[1] - .03, NZ[1], z); v[4] -= .003 * cl(x, .02) * cl(y - (NZ[0] - .002), .017) * sm(NZ[1] - .03, NZ[1] - .005, z)}}
+const lev = (x, y, z) => plat(x, LV[1] * 1.12) * plat(y - LV[0], .0245) * sm(.17, .2, z)
+const BOUCHE = {
+ fine: (x, y, z, v) => {const w = lev(x, y, z); v[4] -= (y - LV[0]) * .36 * w; v[5] -= .003 * w},
+ pulpeuse: (x, y, z, v) => {const w = lev(x, y, z) * (1 - .5 * Math.min(1, x / LV[1]) ** 2); v[4] += (y - LV[0]) * .3 * w; v[5] += .0055 * w * (1 - .6 * cl(y - LV[0], .003))},
+ large: (x, y, z, v) => {v[3] += .2 * plat(x, LV[1] * 1.45) * plat(y - LV[0], .03) * sm(.15, .19, z)},
+ petite: (x, y, z, v) => {const w = plat(x, LV[1] * 1.35) * plat(y - LV[0], .03) * sm(.15, .19, z); v[3] -= .19 * w; v[5] += .002 * w}}
+// Yeux : [paupiere du haut au centre, en plus au coin interne, en plus au coin externe, paupiere du bas, inclinaison]
+const OEIL = {amande: [.08, .2, .26, .25, .0055], fins: [.36, .04, .04, .6, .005], tombants: [.06, 0, .34, 0, -.0065], grands: [-.2, .06, 0, -1, .001]}
+// Sourcils : [epaisseur, arc, pente, hauteur]
+const SOUR = {fins: [.55, 1, 0, .001], epais: [1.5, 1, 0, .001], arques: [.8, 1.75, .001, .004], droits: [1.05, .15, -.001, -.001]}
+const BR0 = brows.map(b => b.geometry.attributes.position.array.slice())
+const IRIS = {brun: ['#3a2010', '#7a4a22', '#1a0f0a'], noisette: ['#54401a', '#a8863c', '#241a0c'], vert: ['#2f5230', '#7fae62', '#14261a'], bleu: ['#28568c', '#7fb8e8', '#12263f'], gris: ['#4b5865', '#adbecb', '#1f2830'], noir: ['#140c09', '#2c1b13', '#0a0605']}
+const LEVRES = {rose: ['#d9707a', .75], rouge: ['#b3182b', .9], prune: ['#7a2440', .88], corail: ['#e2685a', .82], nude: ['#b9776a', .7]}
+let visK = null, irisK = 'brun'
+const visage = l => {
+ const ba = !!BARBE[l.barbe]?.[4], ch = COURT[l.hair]?.[2] || 0, k = [l.vis, l.oeil, l.nez, l.bouche, l.sourcil, ba && l.barbe, ch ? l.hair : l.hair === 'bald'].join(); if (k !== visK) {visK = k
+  const fs = [FORME[l.vis], NEZ[l.nez], BOUCHE[l.bouche]].filter(Boolean), oe = OEIL[l.oeil], P = TP.array; P.set(P0); CL.fill(0)
+  if (fs.length || oe || ba || ch) {for (let i = 0; i < NT; i++) {const a = i * 3, X = P0[a], y = P0[a + 1], z = P0[a + 2], ep = ch * sm(.3, 1, PO[a + 2]), vb = ba && PO[a] ? volB(l.barbe, X, y, z, PO[a]) : null, epais = () => {const e = vb ? Math.max(ep, vb[0]) : ep; if (e) for (let c = 0; c < 3; c++) P[a + c] += N0[a + c] * e; if (vb) {P[a] *= 1 - vb[3]; P[a + 1] += vb[1]; P[a + 2] += vb[2]}}; if (z < .03 || y < .62) {epais(); continue} const x = Math.abs(X), v = [0, 0, 0, 1, 0, 0]; for (const f of fs) f(x, y, z, v); P[a] = X * v[3]; P[a + 1] = y + v[4]; P[a + 2] = z + v[5]; epais()
+    if (oe) {const dx = x - EY[0], dy = y - EY[1], dz = z - EY[2], r = Math.hypot(dx, dy, dz); if (r < ER * 2.6) {const t = Math.max(-1.25, Math.min(1.25, dx / ER)), h = B0[a + 1] < 0, al = h ? oe[0] + oe[1] * sm(0, 1.1, -t) + oe[2] * sm(0, 1.1, t) : oe[3], w = plat(r, ER * 1.8), sg = X < 0 ? -1 : 1
+      P[a] += al * B0[a]; P[a + 1] += al * B0[a + 1] + oe[4] * t * w; P[a + 2] += al * B0[a + 2]; for (let c = 0; c < 3; c++) CL[a + c] = -al * B0[a + c]; if (r < ER * 1.45) {const ex = P[a] - sg * EY[0], ey = P[a + 1] - EY[1], ez = P[a + 2] - EY[2], q = Math.hypot(ex, ey, ez); if (q < r) {const m = r / q; P[a] = sg * EY[0] + ex * m; P[a + 1] = EY[1] + ey * m; P[a + 2] = EY[2] + ez * m}}}}}
+   F0 ||= facettes(P0); const F1 = facettes(P), N = TN.array; for (let i = 0; i < N.length; i += 3) {const x = N0[i] + F1[i] - F0[i], y = N0[i + 1] + F1[i + 1] - F0[i + 1], z = N0[i + 2] + F1[i + 2] - F0[i + 2], m = Math.hypot(x, y, z) || 1; N[i] = x / m; N[i + 1] = y / m; N[i + 2] = z / m}}
+  else TN.array.set(N0)
+  TP.needsUpdate = TN.needsUpdate = clA.needsUpdate = true
+  const so = SOUR[l.sourcil]; brows.forEach((b, n) => {const A = b.geometry.attributes.position, p = A.array, o = BR0[n]; p.set(o); if (so) {let x0 = 9, x1 = -9; const s = b.userData.s; for (let i = 0; i < o.length; i += 3) {x0 = Math.min(x0, o[i] * s); x1 = Math.max(x1, o[i] * s)} const K = 14, lo = new Float32Array(K).fill(9), hi = new Float32Array(K).fill(-9), at = x => Math.min(K - 1.001, Math.max(0, (x * s - x0) / (x1 - x0) * (K - 1))); for (let i = 0; i < o.length; i += 3) {const c = Math.round(at(o[i])); lo[c] = Math.min(lo[c], o[i + 1]); hi[c] = Math.max(hi[c], o[i + 1])} const mi = lo.map((v, i) => v > hi[i] ? 0 : (v + hi[i]) / 2), ya = mi[1], yb = mi[K - 2]; for (let i = 0; i < o.length; i += 3) {const c = at(o[i]), j = c | 0, f = c - j, m = mi[j] * (1 - f) + mi[Math.min(K - 1, j + 1)] * f, u = c / (K - 1), li = ya + (yb - ya) * u; p[i + 1] = li + (m - li) * so[1] + (o[i + 1] - m) * so[0] + so[2] * u + so[3]; p[i + 2] = o[i + 2] + .0012 * (so[0] > 1)}} A.needsUpdate = true; b.geometry.computeVertexNormals()})}
+ const ir = IRIS[l.iris] ? l.iris : 'brun'; if (ir !== irisK) {irisK = ir; const [a, b, d] = IRIS[ir].map(v => new T.Color(v)), c = new T.Color(); for (const g of eyes) {const A = g.children[0].geometry.attributes; for (let i = 0; i < A.color.count; i++) {const w = Math.acos(Math.max(-1, Math.min(1, A.position.getZ(i) / ER))); if (w < .27 || w >= .6) continue; if (w < .33) c.copy(a); else if (w < .54) c.copy(a).lerp(b, (w - .33) / .21); else c.copy(d); A.color.setXYZ(i, c.r, c.g, c.b)} A.color.needsUpdate = true}}}
+// Peinture du visage, calculee dans l'effet de la peau : levres, barbe rase, taches de rousseur, joues, grain de beaute, trait sur la paupiere
+const uV = {uLv: {value: new T.Vector4(...LV)}, uLc: {value: LV[4]}, uLt: {value: new T.Vector3(1, 1, 1)}, uBa: {value: new T.Vector4(0, 0, 0, 0)}, uDe: {value: new T.Vector4(0, 0, 0, 0)}, uOe: {value: new T.Vector3(...EY)}, uGr: {value: new T.Vector3()}, uHc: {value: new T.Vector4(0, 0, 0, 1)}}
+{const old = hs.onBeforeCompile; hs.onBeforeCompile = (s, r) => {old.call(hs, s, r); Object.assign(s.uniforms, uV)
+ s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 pos0; attribute vec3 marq; attribute vec3 cli; varying vec3 vP0, vMq;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP0 = pos0; vMq = marq;').replace('#include <morphtarget_vertex>', '#include <morphtarget_vertex>\n#ifdef USE_MORPHTARGETS\ntransformed += cli * morphTargetInfluences[0];\n#endif')
+ s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vP0, vMq; uniform vec4 uHc; uniform vec4 uLv; uniform float uLc; uniform vec3 uLt; uniform vec4 uBa; uniform vec4 uDe; uniform vec3 uOe; uniform vec3 uGr;').replace('#include <color_fragment>', `#include <color_fragment>
+ float po = 0., br = .5; if (vMq.x + vMq.z > 0.) {vec3 pp = vP0; float am = abs(pp.x); if (vMq.x > 0. && pp.z > .17 && pp.y > uLv.x - .001 && am < uLv.y * 1.3) pp.xy = vec2(am * .5 + pp.y * .87, am * .87 - pp.y * .5); br = ns(pp * vec3(430., 80., 430.));}
+ if (vMq.z > 0.) {po = smoothstep(.22, .55, vMq.z + (br - .5) * .55) * uHc.a; diffuseColor.rgb = mix(diffuseColor.rgb, uHc.rgb * (.5 + .95 * br), po);}
+ if (vP0.z > .05) {float ax = abs(vP0.x), ss = min(1., ax / uLv.y), q = 1. - ss * ss, dy = vP0.y - uLv.x + uLc * ax * ax;
+ float le = smoothstep(0., .0024, uLv.z * pow(q, .62) * (1. - .17 * exp(-ax * ax / 5e-5)) - dy) * smoothstep(0., .0034, dy + uLv.w * pow(q, .7)) * step(.17, vP0.z) * step(ss, .999); diffuseColor.rgb *= mix(vec3(1.), uLt, le);
+ float jo = exp(-pow((ax - uOe.x - .024) / .03, 2.) - pow((vP0.y - uOe.y + .056) / .023, 2.)); diffuseColor.rgb *= mix(vec3(1.), vec3(1., .66, .66), jo * uDe.y);
+ if (uDe.x > 0.) {vec2 g = vP0.xy * 135. + 7.3, i = floor(g), f = fract(g); vec3 h = fract(vec3(dot(i, vec2(127.1, 311.7)), dot(i, vec2(269.5, 183.3)), dot(i, vec2(419.2, 371.9))) * .0137 + sin(vec3(i.x * 1.7 + i.y, i.y * 2.3 - i.x, i.x + i.y * 3.1)) * 43.7); float ro = .13 + .19 * h.z, zo = exp(-pow((ax - .042) / .042, 2.) - pow((vP0.y - uOe.y + .05) / .024, 2.)); diffuseColor.rgb *= mix(vec3(1.), vec3(.62, .42, .3), uDe.x * (1. - smoothstep(ro * .55, ro, distance(f, .32 + .36 * h.xy))) * step(h.x * .5 + h.y * .5, .1 + .62 * zo) * smoothstep(.12, .4, zo));}
+ diffuseColor.rgb *= mix(vec3(1.), vec3(.2, .12, .09), uDe.w * (1. - smoothstep(.0015, .0024, distance(vP0, uGr))));
+ if (uBa.a > .7) {float pb = smoothstep(.22, .55, vMq.x + (br - .5) * .55) * (1. - le); diffuseColor.rgb = mix(diffuseColor.rgb, uBa.rgb * (.5 + .95 * br), pb); po = max(po, pb);} else diffuseColor.rgb = mix(diffuseColor.rgb, uBa.rgb * .5, vMq.x * uBa.a * (.5 + .5 * ns(vP0 * 1100.)) * (1. - le));
+ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.012, .008, .008), uDe.z * smoothstep(.72, .86, vMq.y));}`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .95, po);').replace('normal = bump(normal, 0.);', 'normal = bump(normal, po * br * (1. - smoothstep(.0011, .0018, length(fwidth(vViewPosition.xy)))) * (uHc.a < .97 && vMq.z > 0. ? .0004 : .0008));')}; hs.customProgramCacheKey = () => 'tete'}
+// Lignes des cheveux courts et de la barbe, lues de profil : angle autour de la tete (0 devant, 180 nuque) -> hauteur par rapport aux yeux
+const tab = (X, Y) => a => {let i = 0; while (i < X.length - 2 && a > X[i + 1]) i++; return mix(Y[i], Y[i + 1], Math.min(1, Math.max(0, (a - X[i]) / (X[i + 1] - X[i]))))}, c01 = v => Math.min(1, Math.max(0, v))
+const LCH = tab([0, 25, 40, 50, 56, 60, 63.5, 66.5, 69, 71.5, 112, 135, 180], [.1, .098, .091, .08, .0625, .0395, .0145, -.0105, -.0305, -.046, -.0405, -.0575, -.0635]) // cheveux
+const LBH = tab([0, 19, 22, 30, 40, 50, 58, 65, 68, 70.5], [-.1, -.104, -.1035, -.0995, -.0935, -.0855, -.0725, -.051, -.028, .03]), LBB = tab([0, 30, 45, 57, 68, 78, 84], [-.2025, -.1985, -.178, -.163, -.146, -.119, -.095]) // haut et bas de la barbe
+const angl = (x, z) => Math.atan2(x, z - HZ) / RAD, ecart = (f, x, y, z) => {const a = angl(x, z), s = (f(a + 1.5) - f(a - 1.5)) / (3 * RAD * Math.hypot(x, z - HZ)); return (y - EY[1] - f(a)) / Math.sqrt(1 + s * s)} // distance a la ligne, en metres
+// Distance de chaque point a l'oreille : les points de l'oreille sont ceux qui depassent du crane
+let OR = null; const oreD = () => {if (OR) return OR; OR = new Float32Array(NT).fill(1); const L = [], Z = []; for (let i = 0; i < NT; i++) {const a = i * 3, x = Math.abs(P0[a]), y = P0[a + 1], z = P0[a + 2], u = z - K0.ear[2], v = y - K0.ear[1]; if (x < .06 || u < -.08 || u > .05 || v < -.05 || v > .12) continue; Z.push(a); if (u < -.055 || u > .022 || v < -.022 || v > .095) continue; const dy = y - HY, R = Math.hypot(x, dy, z - HZ); if (R - bil(DO, 37, 29, angl(x, z) / 5, (Math.asin(dy / R) / RAD + 50) / 5) > .0035) L.push(a)}
+ const dedans = Z.filter(a => {const X = P0[a], y = P0[a + 1], z = P0[a + 2]; let av = 0, ar = 0, ha = 0, ba = 0; for (const b of L) if (P0[b] * X > 0) {const dy = P0[b + 1] - y, dz = P0[b + 2] - z; if (Math.abs(dy) < .006) {if (dz > 0) av = 1; else ar = 1} if (Math.abs(dz) < .005) {if (dy > 0) ha = 1; else ba = 1}} return av && ar || ha && ba}); L.push(...dedans)
+ for (const a of Z) {let m = 1; for (const b of L) if (P0[a] * P0[b] > 0) {const d = (P0[a] - P0[b]) ** 2 + (P0[a + 1] - P0[b + 1]) ** 2 + (P0[a + 2] - P0[b + 2]) ** 2; if (d < m) m = d} OR[a / 3] = Math.sqrt(m)} return OR}
+// Coupes d'homme et coupe garconne : tempes, pattes et nuque peintes, meches par dessus. [hauteur du degrade, opacite, epaisseur, recul de la ligne au front]
+const LIE = [0, .95, .0006, 0, 1], COURT = {lisse: [.075, 1, .0035], cote: [.075, 1, .0035], arriere: [.06, 1, .0035], boucles: [.075, 1, .0035], ras: [.05, .92, .0015], ...(FEM ? {garconne: [.03, 1, .004], pony: LIE, bun: LIE, tresse: LIE, tresses: LIE} : {taper: [.075, 1, .0015], afro: [.03, 1, .0015], bun: [.02, 1, .0012, .014], milong: [.02, 1, .0012, .014]})}
+let LTI = null; const lisT = a => {LTI ||= Array.from({length: 38}, (_, i) => lisiere(i * 5)); const q = Math.min(36.99, a / 5), i = q | 0; return mix(LTI[i], LTI[i + 1], q - i)}
+const zoneC = (x, y, z, [de, , , re = 0, lie], o) => {if (lie) {const dy = y - HY, R = Math.hypot(x, dy, z - HZ), a = angl(x, z); return c01(.4 + (Math.asin(dy / R) / RAD - lisT(a) - 1) * RAD * R / .012) * sm(.0015, .006, o)}
+ const a = angl(x, z), h = y - EY[1] - LCH(a), k = sm(52, 68, a); return c01(.5 + (ecart(LCH, x, y, z) - re * sm(62, 48, a)) / .011) * mix(1, .3 + .7 * sm(-.02, de, h), k) * sm(.0025, .008, o)}
+// Vanilles en plus, jusqu'a la nouvelle ligne du front
+if (!FEM) {const L = []; for (let i = 0; i < NT; i++) {const a = i * 3, x = P0[a], y = P0[a + 1], z = P0[a + 2], an = angl(Math.abs(x), z); if (an > 66 || y < EY[1] + mix(.02, .045, sm(45, 60, an))) continue; const h = ecart(LCH, Math.abs(x), y, z); if (h < .004 || h > .06 || [...C0.meches, ...L].some(q => (q[0] - x) ** 2 + (q[1] - y) ** 2 + (q[2] - z) ** 2 < 1.1e-4)) continue; L.push([x, y, z, N0[a], N0[a + 1], N0[a + 2], h])} const q = plant(twist, hair, [...C0.meches, ...L], piquer); sp.instanceMatrix = q.instanceMatrix; sp.count = q.count}
+// Barbe : [joues, menton, moustache, teinte (.5 rase), epaisseur]
+const BARBE = {rase: [1, 1, 1, .5, 0], courte: [1, 1, 1, 1, 1], longue: [1, 1, 1, 1, 1], bouc: [0, 1, 1, 1, 1], moustache: [0, 0, 1, 1, 1]}
+// Volume : [epaisseur le long de la peau, vers le bas, vers l'avant, resserre en largeur]
+const volB = (k, X, y, z, m) => {const x = Math.abs(X), a = angl(x, z), vg = Math.sin(angl(X, z) * .4 + 1.3 * Math.sin(y * 60)), t = sm(LV[0] - .014, MB + .004, y), fr = sm(72, 16, a), mo = z > .17 ? sm(LV[0] - .003, LV[0] + .006, y) * sm(LV[1] * 1.35, LV[1] * 1.1, x) : 0, e = sm(.15, .85, m)
+ const [ep, em, bas, cot, av, re] = k === 'longue' ? [.0055, .008, .044, .012, .008, .1] : k === 'bouc' ? [.0048, .005, .024, .012, .005, .12] : k === 'courte' ? [.0048, .0035, .003, .001, .001, 0] : [.0068, 0, 0, 0, 0, 0]
+ const me = k === 'longue' ? 1 : k === 'bouc' ? .6 : .25; return [e * (ep + em * t + .0015 * mo + .0017 * me * t * vg), -m * t * (mix(cot, bas, fr) + me * .006 * t * vg) - .0022 * mo * e, m * t * fr * av, m * t * re]}
+const zoneB = (x, y, z, [j, m, mo], o, nu, ny) => {if (z < .05) return 0
+ const s = Math.min(1, x / LV[1]), a = angl(x, z), sous = LV[0] - LV[3] * Math.max(0, 1 - s * s) ** .7, bas = ecart(LBB, x, y, z)
+ const jo = !j ? 0 : c01(.5 + Math.min(-ecart(LBH, x, y, z), bas, z - K0.ear[2] + .0015) / .011) * (a > 56 ? nu ? sm(-.008, -.062, y - EY[1]) : sm(.03, -.012, y - EY[1]) : 1) * sm(.0025, .008, o) * (x < LV[1] * 1.05 ? c01((sous - .002 - y) / .006) : 1)
+ const eo = Math.hypot(x / (LV[1] * 1.24), (y - LV[0] + .027) / .062), ei = Math.hypot(x / (LV[1] * 1.02), (y - LV[0] + .007) / .03), me = !m || j ? 0 : c01(.5 + (1 - eo) * 5) * Math.max(c01((ei - 1) * 4), sm(.012, .007, x) * c01((sous - .002 - y) / .005)) * sm(LV[0] + .014, LV[0] + .006, y) * sm(.165, .18, z)
+ const yc = LV[0] - LV[4] * x * x + LV[2] * Math.max(0, 1 - s * s) ** .62, mu = mo * sm(yc + .0005, yc + .004, y) * sm(NZ[0] - .0135, NZ[0] - .0185, y + .0125 * (x / LV[1]) ** 2.2) * sm(-.72, -.4, ny) * sm(LV[1] * 1.14, LV[1] * .97, x) * sm(.17, .19, z), co = !m ? 0 : sm(LV[1] * .98, LV[1] * 1.05, x) * sm(LV[1] * 1.3, LV[1] * 1.16, x) * sm(LV[0] + .016, LV[0] + .009, y) * sm(LV[0] - .05, LV[0] - .04, y) * sm(.13, .16, z)
+ return Math.min(1, Math.max(jo, me, mu, co))}
+let barbK = null
+const barbeP = (k, h) => {const c = k + '|' + (COURT[h] || h === 'bald' ? h : ''), O = oreD(); if (c === barbK) return; barbK = c; const b = BARBE[k], q = COURT[h]; for (let i = 0; i < NT; i++) {const a = i * 3, x = Math.abs(P0[a]); PO[a] = b ? zoneB(x, P0[a + 1], P0[a + 2], b, O[i], h === 'bald', N0[a + 1]) : 0; PO[a + 2] = q ? zoneC(x, P0[a + 1], P0[a + 2], q, O[i]) : 0} poA.needsUpdate = true}
+const peindre = l => {
+ const S0 = skin.color, li = S0.r * .3 + S0.g * .6 + S0.b * .1, le = LEVRES[l.levres], d = l.det || [], c = new T.Color(); if (le) {c.set(le[0]); uV.uLt.value.set(mix(1, c.r / S0.r, le[1]), mix(1, c.g / S0.g, le[1]), mix(1, c.b / S0.b, le[1]))} else {const k = sm(.12, .5, li); uV.uLt.value.set(1 - .1 * k, 1 - .42 * k, 1 - .36 * k)}
+ uV.uDe.value.set(+d.includes('taches'), d.includes('joues') ? .62 : 0, d.includes('liner') ? .92 : 0, +d.includes('grain')); const b = BARBE[l.barbe]; uV.uHc.value.set(hair.color.r, hair.color.g, hair.color.b, COURT[l.hair]?.[1] ?? 1); uV.uBa.value.set(hair.color.r, hair.color.g, hair.color.b, b ? b[3] : 0)}
+{const c = FEM ? [.034, .842] : [.062, .846]; let m = 9; for (let i = 0; i < NT; i++) if (P0[i * 3 + 2] > .1) {const d = Math.hypot(P0[i * 3] - c[0], P0[i * 3 + 1] - c[1]); if (d < m) {m = d; uV.uGr.value.fromArray(P0, i * 3)}}}
+
+// Accessoires débloqués par les niveaux
+const gold = M('#f2b233', .28, .35), dark = M('#0c0a14', .12, .2), acc = {}
+gold.side = T.DoubleSide
+// Bandeau et couronne : on mesure le tour de tete (crane, ou cheveux tires), et les cheveux s'ecrasent dessous
+const CZ = head.position.z, tour = (y0, sl, h) => {
+ const pts = []; for (const m of chev.visible ? [tete, chev] : [tete]) {const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) if (Math.abs(p.getY(i) - sl * p.getZ(i) - y0 - h) < .011) pts.push([p.getX(i), p.getZ(i) - CZ])}
+ pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const X2 = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), half = L => {const r = []; for (const q of L) {while (r.length > 1 && X2(r[r.length - 2], r[r.length - 1], q) <= 0) r.pop(); r.push(q)} r.pop(); return r}
+ const H = [...half(pts), ...half(pts.reverse())]
+ return a => {const s = Math.sin(a), c = Math.cos(a); let r = 0; H.forEach((p, i) => {const q = H[(i + 1) % H.length], dx = q[0] - p[0], dz = q[1] - p[1], D = s * dz - c * dx; if (Math.abs(D) < 1e-9) return; const u = (c * p[0] - s * p[1]) / D, v = (p[0] * dz - p[1] * dx) / D; if (u >= -1e-6 && u <= 1.000001 && v > r) r = v}); return r}}
+const BA = {sl: .125, H: .021}; BA.y = EY[1] + ER * 1.4 + .036 - BA.sl * .19
+const bandG = () => {
+ const N = 80, hs = [-1, -1, -.93, -.72, -.36, 0, .36, .72, .93, 1, 1], P = [], ix = []
+ hs.forEach((h, r) => {const f = tour(BA.y, BA.sl, h * BA.H), off = r === 0 || r === hs.length - 1 ? -.008 : .001 + .0085 * Math.sqrt(1 - h ** 6 * .97); for (let i = 0; i < N; i++) {const a = i / N * PI * 2, R = f(a) + off, z = CZ + Math.cos(a) * R; P.push(Math.sin(a) * R, BA.y + h * BA.H + BA.sl * z, z); if (r) {const j = (i + 1) % N, A = (r - 1) * N; ix.push(A + i, A + j, A + N + i, A + j, A + N + j, A + N + i)}}})
+ const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(ix); g.computeVertexNormals(); return g}
+const tissu = rich(M('#8b4dff', .85), 't')
+acc.band = grp(HD); const bandM = mesh(new T.PlaneGeometry(.1, .1), tissu, acc.band), bandL = grp(acc.band); bandL.rotation.x = -.28; {const b = (x, w, h) => {mesh(new T.BoxGeometry(w, h, .003), white, bandL, x).castShadow = false}; b(0, .026, .005); for (const s of [-1, 1]) {b(s * .012, .0055, .02); b(s * .018, .0045, .013)}}
+acc.shades = grp(HD, 0, K0.eye[1], K0.mz - .012); acc.shades.scale.set(K0.eye[0] / .165, .3, .36); for (const s of [-1, 1]) {const l = mesh(cyl(.108, .1, .03), dark, acc.shades, s * .165); l.rotation.set(PI / 2, 0, -s * .28); l.scale.set(1.12, 1, .88); mesh(new T.BoxGeometry(.018, .028, .42), dark, acc.shades, s * .355, .02, -.2).rotation.y = -s * .4} mesh(cyl(.014, .014, .1), dark, acc.shades, 0, .02, .02).rotation.z = PI / 2
+acc.chain = grp(upper, 0, .625, .035); acc.chain.position.set(0, FEM ? .605 : .612, FEM ? .045 : .042); acc.chain.rotation.x = FEM ? .62 : .6; acc.chain.scale.set(FEM ? .44 : .46, .47, FEM ? .56 : .53); mesh(new T.TorusGeometry(.306, .022, 10, 56), gold, acc.chain).rotation.x = PI / 2; mesh(cyl(.066, .066, .028), gold, acc.chain, 0, -.012, .36).rotation.x = PI / 2 - .48
+acc.crown = grp(HD); mesh(new T.CylinderGeometry(.47, .43, .17, 40, 1, true), gold, acc.crown)
+for (let i = 0; i < 8; i++) {const a = i * PI / 4, c = mesh(new T.ConeGeometry(.13, .24, 4), gold, acc.crown, Math.sin(a) * .465, .19, Math.cos(a) * .465); c.rotation.y = a; c.scale.z = .35; mesh(ball(.034), red, acc.crown, Math.sin(a) * .47, .32, Math.cos(a) * .47)}
+// Paliers après la couronne. Un accessoire en plusieurs morceaux est une liste
+const glow = (c, e, i) => {const m = M(c, .35, .1); m.emissive.set(e); m.emissiveIntensity = i; m.side = T.DoubleSide; return m}
+const ruby = M('#c01535', .75), leather = M('#7a4321', .6), ice = glow('#eafaff', '#9fdcff', .7), plume = glow('#fffaf0', '#cdb8ff', .35), light = glow('#ffd873', '#ffb52e', .9), spark = glow('#d9b8ff', '#a45cff', 1.6)
+ruby.side = T.DoubleSide
+acc.watch = grp(arms[0].tw, 0, -.275); acc.watch.scale.setScalar(FEM ? .46 : .5); mesh(new T.TorusGeometry(.09, .022, 10, 32), gold, acc.watch).rotation.x = PI / 2
+for (const z of [-1, 1]) {mesh(cyl(.058, .058, .03), gold, acc.watch, 0, 0, z * .105).rotation.x = PI / 2; mesh(cyl(.044, .044, .034), dark, acc.watch, 0, 0, z * .107).rotation.x = PI / 2}
+acc.gloves = arms.map(l => {const g = grp(l.hand); g.scale.setScalar(.45); mesh(new T.TorusGeometry(.082, .02, 10, 28), red, g, 0, .02).rotation.x = PI / 2; return g})
+acc.belt = grp(upper, 0, .1); mesh(cyl(.362, .362, .17), leather, acc.belt).scale.set(1.08, 1, .85); mesh(new T.BoxGeometry(.2, .15, .04), gold, acc.belt, 0, 0, .315); mesh(new T.BoxGeometry(.11, .07, .05), dark, acc.belt, 0, 0, .318)
+acc.studs = [-1, 1].map(s => mesh(new T.OctahedronGeometry(.017), ice, HD, s * (K0.ear[0] + .006), K0.ear[1] - .004, K0.ear[2]))
+acc.cape = grp(upper, 0, .6, -.01); acc.cape.scale.set(.68, .85, .68); {const h = 1.2; mesh(new T.CylinderGeometry(.34, .8, h, 40, 1, true, PI * .6, PI * .8), ruby, acc.cape, 0, -h / 2).scale.z = .8; mesh(new T.CylinderGeometry(.36, .25, .2, 32, 1, true, PI * .62, PI * .76), ruby, acc.cape, 0, .1)} for (const s of [-1, 1]) mesh(ball(.05), gold, acc.cape, s * .25, .01, .16)
+acc.pads = arms.map(l => {const g = grp(upper, l.s * .25, .575, -.01), i = grp(g); i.scale.setScalar(.62); i.rotation.z = -l.s * .45; mesh(new T.SphereGeometry(.205, 28, 14, 0, PI * 2, 0, PI * .46), gold, i); mesh(new T.TorusGeometry(.205, .022, 10, 36), red, i, 0, .02).rotation.x = PI / 2; mesh(new T.ConeGeometry(.045, .12, 16), gold, i, 0, .24); return g})
+acc.aura = grp(man); const motes = Array.from({length: 26}, (_, i) => {const o = mesh(new T.OctahedronGeometry(i % 3 ? .036 : .055), i % 4 ? spark : light, acc.aura); o.castShadow = false; return o})
+acc.wings = grp(upper, 0, .5, -.17); acc.wings.scale.setScalar(.85); const wing = [-1, 1].map(s => {const w = grp(acc.wings, s * .08); for (let r = 0; r < 2; r++) for (let i = 0; i < 8 - r; i++) {const a = mix(.45, 2.45, i / 7), l = mix(1.3, .6, i / 7) * (r ? .62 : 1), o = mesh(ball(1), plume, w, s * Math.sin(a) * l * .55, Math.cos(a) * l * .55, r * .04); o.scale.set(.11, l / 2, .025); o.rotation.z = -s * a} return {w, s}})
+acc.halo = grp(head, 0, .12, -.36); mesh(new T.TorusGeometry(.72, .032, 12, 64), light, acc.halo); for (let i = 0; i < 16; i++) {const a = i * PI / 8, c = mesh(new T.ConeGeometry(.035, i % 2 ? .1 : .18, 4), light, acc.halo, Math.sin(a) * .8, Math.cos(a) * .8); c.rotation.z = -a}
+const wear = (k, v) => {for (const o of [].concat(acc[k])) o.visible = v}
+let on = [] // accessoires portés
+// Couronne posee sur la tete, selon la coiffure
+const CO = {sl: .1}; CO.y = EY[1] + ER * 1.4 + .062 - CO.sl * .17
+const coTour = () => {const f = tour(CO.y, CO.sl, .006), a = f(0), b = f(PI); return {x: f(PI / 2), z: (a + b) / 2, c: (a - b) / 2}}
+// Chaque meche ou boucle garde sa place d'origine ; on la raccourcit ou on la cache sous l'accessoire
+const TI = new T.Matrix4(), TS = new T.Matrix4(), tasse = (im, f) => {const B = im.userData.b ||= im.instanceMatrix.array.slice(); for (let i = 0; i < im.count; i++) {TI.fromArray(B, i * 16); const k = f(TI.elements[12], TI.elements[13], TI.elements[14], i); im.setMatrixAt(i, k === 1 ? TI : TI.multiply(TS.makeScale(k || 1e-4, k || 1e-4, k || 1e-4)))} im.instanceMatrix.needsUpdate = true}
+let tidyK = ''
+const coiffer = () => {
+ const l = window.muLook || {}, hr = l.hair || 'taper', b = on.includes('band'), c = on.includes('crown'), key = hr + b + c; if (key === tidyK) return; tidyK = key
+ if (b) {bandM.geometry.dispose(); bandM.geometry = bandG(); blanc(bandM.geometry); const f = tour(BA.y, BA.sl, 0)(0) + CZ + .0105; bandL.position.set(0, BA.y + BA.sl * f, f)}
+ if (c) {const o = {taper: .03, afro: .036, bald: .006}[hr] ?? .009, k = coTour(); acc.crown.scale.set((k.x + o) / .43, .4, (k.z + o) / .43); acc.crown.position.set(0, CO.y + CO.sl * (CZ + k.c) + .034, CZ + k.c); acc.crown.rotation.x = -Math.atan(CO.sl)}
+ qo.rotation.x = hr === 'bun' ? c ? -.95 : 0 : c ? -.5 : b ? -.12 : 0
+ acc.halo.position.z = hr === 'afro' ? -.72 : -.36
+ const hb = (y, z) => y - BA.sl * z - BA.y, hc = (y, z) => y - CO.sl * z - CO.y
+ if (hr === 'taper') tasse(sp, (x, y, z) => {const h = hb(y, z), q = hc(y, z); return Math.min(b ? h > -.026 && h < .02 ? 0 : h > -.062 && h <= -.026 ? .4 : 1 : 1, c && q > -.05 && q < .1 ? .3 : 1)})
+ if (hr === 'afro') tasse(HR.afro.children[0], (x, y, z, i) => {const h = hb(y, z), q = hc(y, z); return Math.min(b ? Math.abs(h) < .03 ? 0 : Math.abs(h) < .046 ? .72 : 1 : 1, c ? q > -.03 ? i % 3 ? 0 : .62 : q > -.055 ? .7 : 1 : 1)})}
+for (const k in acc) wear(k, false)
+
+// Matériel, dans le repère du personnage
+const eq = {}, rod = (p, r, l, m, x) => {const c = mesh(cyl(r, r, l), m, p, x); c.rotation.z = PI / 2}
+eq.bar = grp(man); rod(eq.bar, .025, 2.1, steel, 0); for (const s of [-1, 1]) {rod(eq.bar, .24, .07, black, s * .86); rod(eq.bar, .17, .06, red, s * .94)}
+eq.wide = grp(man); rod(eq.wide, .026, 1.7, steel, 0); eq.grip = grp(man); rod(eq.grip, .026, 1.05, steel, 0)
+eq.roll = grp(man); rod(eq.roll, .085, .62, red, 0)
+eq.sled = grp(man); mesh(new T.BoxGeometry(.95, .75, .06), steel, eq.sled); eq.sled.rotation.x = -PI / 4
+const bell = p => {const g = grp(p); rod(g, .0255, .3, steel, 0); for (const s of [-1, 1]) {rod(g, .115, .1, black, s * .17); rod(g, .085, .03, red, s * .235)} return g}
+const poig = [0, 1].map(() => {const g = grp(man), m = mesh(cyl(.0245, .0245, 1), black, g); for (const s of [1, -1]) mesh(cyl(.034, .034, .022), steel, g); return g}), tige = mesh(cyl(.0245, .0245, 1), steel, man); tige.rotation.z = PI / 2
+const db = [bell(man), bell(man)]; eq.gob = bell(man); eq.gob.rotation.z = PI / 2
+const boxes = Array.from({length: 8}, () => mesh(new T.BoxGeometry(1, 1, 1), pad, man))
+const cables = [0, 1].map(() => mesh(cyl(.013, .013, 1), steel, man))
+
+const DOWN = new T.Vector3(0, -1, 0), UP = new T.Vector3(0, 1, 0), X = new T.Vector3(1, 0, 0), q1 = new T.Quaternion(), q2 = new T.Quaternion(), t1 = new T.Vector3(), t2 = new T.Vector3(), t3 = new T.Vector3(), t4 = new T.Vector3()
+// Membre à deux segments : vise t (relatif à l'articulation), articulation médiane vers pole. Renvoie l'extrémité dans t.
+const LN = new T.Vector3()
+function limb(l, t, pole, A, B, sg) {
+ const d = Math.min(A + B - .003, Math.max(.08, t.length())); t.normalize()
+ const c = Math.min(1, Math.max(-1, (A * A + d * d - B * B) / (2 * A * d)))
+ pole.addScaledVector(t, -pole.dot(t)).normalize()
+ t3.copy(t).multiplyScalar(c * A).addScaledVector(pole, Math.sqrt(1 - c * c) * A)
+ const ax = LN.crossVectors(t, pole).multiplyScalar(sg); t.multiplyScalar(d); t4.copy(t).sub(t3) // charniere
+ basis(l.h.quaternion, t3, pole.crossVectors(ax, t3).normalize()); basis(q2, t4, pole.crossVectors(ax, t4).normalize()); l.k.quaternion.copy(l.h.quaternion).invert().multiply(q2)
+ l.help.quaternion.identity().slerp(q1.copy(l.h.quaternion).multiply(l.inv), .5)}
+
+// Une pose est une liste de 25 nombres : P4, mains 2x3, E3, pieds 2x3, K3, f2, h
+const flat = o => [...o.P, ...(o.H0 || o.H), ...(o.H1 || o.H), ...o.E, ...(o.F0 || o.F), ...(o.F1 || o.F), ...o.K, o.f0 ?? o.f, o.f1 ?? o.f, o.h]
+const NONE = {m: 'g', c: .12, g: 'n'}, place = (e, y, z) => e.m === 'g' ? [e.c + .042 + (y - e.c) * LEG, z * LEG] : [y + (e.dy || 0), z]
+const near = x => {const a = Math.abs(x); return Math.sign(x) * (a < .42 ? a * .55 : a - .189)}
+for (const k in EX) {const e = EX[k], a = {...BASE, ...e.a}, b = {...a, ...e.b}; e.A = flat(a); e.B = flat(b); e.r = a.r
+ // Cape, ailes et auréole : seulement debout, sinon elles traversent les bancs
+ // Passage de l'ancien corps au nouveau : jambes plus longues, épaules moins larges
+ Object.assign(e, {m: 'g', c: .12, g: {bar: 'p', wide: 'p', grip: 'p', db: 'p'}[e.eq] || 'n'}, FIT[k])
+ const dy = place(e, e.A[0], e.A[1])[0] - e.A[0]; e.dl = dy
+ e.box = (e.box || []).map(b => {const [y, z, w, h, d, a, x] = b, up = e.nb ? 0 : dy + (e.by || 0), low = y - h / 2 < .06; if (y + h / 2 <= e.c || e.nb) return b; return low ? [y + up / 2, z + (e.bz || 0), w, h + up, d, a, x] : [y + up, z + (e.bz || 0), w, h, d, a, x]})
+ if (e.cab) e.cab = [e.cab[0], e.cab[1] < .5 ? e.cab[1] : e.cab[1] + dy, ...e.cab.slice(2)]
+ e.up = k === 'walk' || !e.box && Math.abs(e.A[2]) < .3 && Math.abs(e.B[2]) < .3}
+// Rythme d'une repetition : descente freinee, petite pause, montee franche. u : place dans le mouvement, eff : effort, n : numero
+const ECC = new Set('bench incl dips skull squat rdl drdl gob dbb close push kpush lunge wlunge hinge air'.split(' ')), LOOP = new Set(['climb', 'plank']), S5 = x => x * x * x * (x * (6 * x - 15) + 10), S3 = x => x * x * (3 - 2 * x)
+const pace = (k, t) => {
+ const e = EX[k], q = t * (e.sp || 1); if (LOOP.has(k)) return {u: (1 - Math.cos(q * 2.3)) / 2, eff: .7, n: 0}
+ const ec = ECC.has(k), G = ec ? [.3, 1.35, .18, .95] : [.22, .9, .32, 1.4], sum = G[0] + G[1] + G[2] + G[3], n = Math.floor(q / sum); let p = q - n * sum
+ if (p < G[0]) return {u: 0, eff: ec ? .25 : .4, n}; p -= G[0]
+ if (p < G[1]) {const x = p / G[1]; return {u: ec ? S3(x) : S5(x), eff: ec ? .3 + .35 * x : .4 + .6 * Math.sin(x * PI), n}} p -= G[1]
+ if (p < G[2]) return {u: 1, eff: ec ? .65 : .6, n}; p -= G[2]
+ const x = p / G[3]; return {u: 1 - (ec ? S5(x) : S3(x)), eff: ec ? .65 - .4 * x + .45 * Math.sin(x * PI) : .6 - .2 * x, n}}
+let PC = null // repetition en cours, vide pour une image fixe
+// Cycle lisse passant par des poses cles [moment, ...valeurs]
+const cyc = (p, K) => {p -= Math.floor(p); const n = K.length; let i = n - 1; while (i && K[i][0] > p) i--
+ const g = j => {const q = Math.floor(j / n), r = K[j - q * n]; return [r[0] + q, ...r.slice(1)]}, a = g(i - 1), b = g(i), c = g(i + 1), d = g(i + 2), w = c[0] - b[0], x = (p - b[0]) / w
+ return b.slice(1).map((v, j) => {j++; const m0 = (c[j] - a[j]) / (c[0] - a[0]) * w, m1 = (d[j] - b[j]) / (d[0] - b[0]) * w; return (2 * x ** 3 - 3 * x * x + 1) * v + (x ** 3 - 2 * x * x + x) * m0 + (3 * x * x - 2 * x ** 3) * c[j] + (x ** 3 - x * x) * m1})}
+// Pied : [moment, hauteur, avant, angle]
+const RUN = [[0, .15, .25, -.12], [.1, .12, .06, 0], [.24, .14, -.2, .22], [.36, .26, -.42, .95], [.5, .6, -.46, 1.75], [.64, .62, -.12, 1.35], [.78, .5, .24, .5], [.91, .27, .37, 0]]
+const WALK = [[0, .44, .33, -.4], [.1, .41, .22, -.15], [.32, .375, -.02, -.15], [.5, .37, -.24, .12], [.62, .43, -.35, .55], [.76, .49, -.08, .22], [.9, .5, .24, -.32]]
+const plus = (o, a, b, r = 0, x = 0, n = -(a + b)) => [...o, a, b, r, x, n] // bassin tourne, buste tourne, buste penche, bassin de cote, tete
+// Fentes : un vrai pas en avant, un pied puis l'autre
+const fente = (k, u) => {
+ const s = sm(0, .55, u), d = sm(.22, 1, u), F = [.15, .12 + .15 * Math.sin(s * PI), mix(-.2, .4, s)], B = [.15, .12 + .1 * d, mix(-.2, -.4, sm(.3, 1, u))], y = mix(.985, .6, d), z = mix(-.2, .02, sm(.05, .85, u)), sw = PC && PC.n % 2, fF = -.25 * Math.sin(s * PI), fB = .8 * d
+ return plus(flat({...BASE, ...EX[k].a, P: [y, z, .05 * d, 0], ...(k === 'lunge' ? {H: [.47, y - .05, z + .02]} : {}), F0: sw ? B : F, F1: sw ? F : B, f0: sw ? fB : fF, f1: sw ? fF : fB}), (sw ? 1 : -1) * -.1 * d, (sw ? 1 : -1) * .1 * d)}
+const LEAN = new Set('curl hammer dbc cabc side front ohp rope face rfly fly open wpull'.split(' ')), JAMBES = new Set('squat gob air rdl drdl hinge'.split(' '))
+let DTE = 0, DTO = 0 // temps de la danse, et son tour sur lui-meme
+let WV = 0, J = 0, TG = 0, ZB = 1, XB = 0, ZF = 0 // avancee du saut, et du petit geste en cours
+const DEB = {cross: .036, hips: .036, idle: .036, flex: .036, etire: .036, danse: .036, cheer: .036, boxe: .012}
+function frame(k, t, u) {const o = frame0(k, t, u), d = DEB[k] || 0; o[0] += d; o[5] += d; o[8] += d; return o}
+function frame0(k, t, u) {
+ if (k === 'run') {
+  const c = t * 1.34, A = (p) => -Math.cos((p - .86) * PI * 2), H = a => [.44 - .12 * Math.max(0, a), 1.24 + .2 * a, .09 + .3 * a], a0 = A(c), F = p => {const v = cyc(p, RUN); return [[.13, v[0], v[1]], v[2]]}, f0 = F(c), f1 = F(c + .5)
+  return plus(flat({...BASE, P: [.955 - .032 * Math.cos((c - .13) * PI * 4), 0, .13, .06], H0: H(a0), H1: H(-a0), E: [.35, 0, -1], F0: f0[0], F1: f1[0], f0: f0[1], f1: f1[1], h: -.1}), -.13 * a0, .3 * a0, .03 * a0, .018 * a0)}
+ if (k === 'walk') {
+  const c = t * .86, A = -Math.cos((c - .98) * PI * 2), H = a => [.44, 1.36 + .1 * a, .1 + .25 * a], F = p => {const v = cyc(p, WALK); return [[.14, v[0], v[1]], v[2]]}, f0 = F(c), f1 = F(c + .5)
+  return plus(flat({...BASE, P: [1.185 - .016 * Math.cos((c - .05) * PI * 4), 0, .13, .05], H0: H(A), H1: H(-A), E: [.3, 0, -1], F0: f0[0], F1: f1[0], f0: f0[1], f1: f1[1], h: -.12}), -.12 * A, .24 * A, .025 * A, .022 * A)}
+ if (k === 'knee') {
+  const c = t * .85, L = p => {const s = Math.max(0, Math.sin(p * PI * 2)), q = s ** .8; return [[.14, .12 + q * .46, q * .32], s * .55]}, a = Math.sin(c * PI * 2), H = b => [.42, 1.3 + .16 * b, .16 + .26 * b], l0 = L(c), l1 = L(c + .5)
+  return plus(flat({...BASE, P: [.985 + .018 * Math.abs(a), 0, -.02, .05], F0: l0[0], F1: l1[0], H0: H(-a), H1: H(a), E: [.35, 0, -1], f0: l0[1], f1: l1[1]}), .08 * a, -.24 * a, -.03 * a, .025 * a)}
+ if (k === 'circ') {const w = t * 2.4, b = Math.sin(w); return plus(flat({...BASE, P: [.985 + .01 * Math.cos(w), 0, 0, -.05 * b], H: [.86 - .12 * Math.cos(w * 2), 1.64 + .68 * Math.cos(w), .08 + .34 * b], E: [.2, -.3, -1], h: .05 * b}), 0, 0)}
+ // Poses debout : le poids passe d'une jambe a l'autre, le buste respire
+ const wx = Math.sin(t * .62), wy = Math.sin(t * .41 + 1), br = Math.sin(t * 1.7)
+ if (k === 'cross') return plus(flat({...BASE, P: [.98 - .004 * wx * wx, 0, 0, -.03 + br * .008], H0: [-.36, 1.46 + br * .012, .27], H1: [-.4, 1.4 + br * .012, .37], E: [.9, -.6, FEM ? .6 : .1], F: [.21, .12, 0], h: .02 - br * .01}), .03 * wy, .035 * wy, -.035 * wx, .035 * wx, -.05 * wy)
+ if (k === 'hips') return plus(flat({...BASE, P: [.98 - .004 * wx * wx, 0, 0, -.02 + br * .008], H: [.405, 1.1 + br * .006, .06], E: [1, .1, -.45], F0: [.17, .12, .05], F1: [.24, .12, -.03], h: -.02 - br * .01}), .05 * wy, .03 * wy, -.045 * wx, .04 * wx, -.06 * wy)
+ // Saut de joie : elan, envol, reception
+ if (k === 'cheer') {
+  const c = sm(0, .13, J) * (1 - sm(.15, .25, J)), a = sm(.15, .3, J) * (1 - sm(.7, .82, J)), r = sm(.7, .79, J) * (1 - sm(.82, 1, J)), z = Math.max(c, r), w = Math.sin(t * 14) * .05 * a, M3 = (p, q, s) => p.map((v, i) => v * (1 - a - z) + q[i] * a + s[i] * z)
+  return plus(flat({...BASE, P: [.985 - .24 * z, -.1 * z, .38 * z, .12 * z], H: M3([.5, 1.05, .08], [.72 + w, 2.28, .12], c > r ? [.5, .95, -.3] : [.62, 1.3, .3]), E: [1, 0, -.4], F0: [.24, .12 + .1 * a, -.04 * a], F1: [.24, .12 + .2 * a, -.12 * a], f: .6 * a, h: -.2 * a + .1 * z}), 0, 0)}
+ // Petits gestes de temps en temps : salut, muscles, etirement, boxe
+ if (k === 'idle') {const w = Math.sin(t * 9) * .13; return plus(flat({...BASE, P: [.975 + br * .006, 0, .02, 0], H: [.405, 1.1, .06], E: [1, .1, -.45], F: [.22, .12, 0], h: .02}), 0, -.06, -.05 + w * .08, .035, .1)}
+ if (k === 'flex') {const p = Math.max(0, Math.sin(t * 5)) ** .6; return plus(flat({...BASE, P: [.98, 0, -.04, -.05 - .02 * p], H: [.66 - .06 * p, 1.95 + .02 * p, .06], E: [1, .02, -.05], F: [.26, .12, 0], h: -.05 + .05 * p}), 0, .1 * wx, 0, 0, .18 * wx)}
+ if (k === 'etire') {const s = Math.sin(TG / 3.4 * PI * 2); return plus(flat({...BASE, P: [.98, 0, 0, -.05], H: [.16, 2.46, .02], E: [1, .2, -.1], F: [.25, .12, 0], h: -.1}), 0, 0, .24 * s, .05 * s, 0)}
+ if (k === 'boxe') {
+  const p = TG * 1.9, j = i => {const x = (p + i * .5) % 1; return x < .5 ? Math.sin(x * 2 * PI) ** 2 : 0}, a = j(0), b = j(.999), hp = Math.abs(Math.sin(TG * 9)), H = q => [.3 - .22 * q, 1.8 + .02 * hp - .1 * q, .3 + .42 * q]
+  return plus(flat({...BASE, P: [.955 + .03 * hp, 0, .08, .06], H0: H(a), H1: H(b), E: [.35, -1, -.1], F0: [.22, .13 + .03 * hp, .14], F1: [.24, .16 + .03 * hp, -.16], f0: .1, f1: .35, h: .08}), .1 * (a - b), .3 * (a - b), 0, 0, -.35 * (a - b))}
+ // La danse ridicule (5 appuis sur le personnage) : DTE compte les temps de la musique, un nouveau pas tous les 8 temps
+ if (k === 'danse') {
+  const s = Math.sin(DTE * PI), c = Math.cos(DTE * PI), q = .5 - .5 * Math.cos(DTE * PI * 2), v = Math.cos(DTE * PI * 4), L = p => Math.max(0, Math.sin(p)) ** .7, pas = Math.floor(DTE / 8) % 5
+  // Le poulet : fesses en arriere, coudes qui battent, tete qui picore
+  if (pas === 0) return plus(flat({...BASE, P: [.93 - .09 * q, -.1, .3, .12], H: [.3, 1.62 + .05 * v, .3], E: [1, .75 * v, -.25], F: [.27, .12, 0], h: -.32 + .24 * v}), .14 * s, .1 * s, 0, .05 * s, -.2 * s)
+  // Les algues : bras en l'air, tout le corps ondule
+  if (pas === 1) return plus(flat({...BASE, P: [.96 - .05 * q, 0, 0, 0], H0: [.42 + .34 * s, 2.3 + .08 * c, .1 + .1 * c], H1: [.42 - .34 * s, 2.3 - .08 * c, .1 - .1 * c], E: [1, .1, -.2], F: [.24, .12, 0], h: .05}), .1 * c, .15 * c, -.27 * s, -.13 * s, 0)
+  // Le dinosaure : petits bras colles, genoux qui montent tres haut
+  if (pas === 2) {const a = L(DTE * PI), b = L(DTE * PI + PI); return plus(flat({...BASE, P: [.98 + .02 * q, 0, -.04, .16], H0: [.2, 1.62 + .09 * s, .42], H1: [.2, 1.62 - .09 * s, .42], E: [.35, -1, -.5], F0: [.17, .12 + .55 * a, .36 * a], F1: [.17, .12 + .55 * b, .36 * b], f0: .5 * a, f1: .5 * b, h: -.1 + .16 * v}), .1 * s, -.16 * s, .05 * s, .03 * s, .3 * s)}
+  // Le cerceau : les hanches tournent en grand, les bras font des vagues
+  if (pas === 3) return plus(flat({...BASE, P: [.92, .15 * c, -.2 * c, .2 * c], H0: [.82, 1.82 + .24 * s, .12], H1: [.82, 1.82 - .24 * s, .12], E: [.2, -.8, -.6], F: [.27, .12, 0], h: -.05}), .3 * c, -.2 * c, .17 * s, .15 * s, .15 * c)
+  // Le moulinet : les mains tournent l'une autour de l'autre, de tout en bas a tout en haut
+  const m = .5 - .5 * Math.cos(DTE * PI / 4), w = DTE * PI * 2, y = mix(1.3, 1.7, m), H = f => [.1, y + .13 * Math.sin(w + f), .5 + .11 * Math.cos(w + f)]
+  return plus(flat({...BASE, P: [.8 + .18 * m, -.06 * (1 - m), .26 * (1 - m), .1 - .16 * m], H0: H(0), H1: H(PI), E: [1, .1, -.1], F: [.25, .12, .02], h: .1 - .2 * m}), .16 * s, -.1 * s, .06 * s, .09 * s, 0)}
+ const e = EX[k]; u = u ?? pace(k, t).u; if (k === 'lunge' || k === 'wlunge') return fente(k, u)
+ const o = e.A.map((a, i) => mix(a, e.B[i], u)), s = Math.sin(u * PI)
+ if (e.arc) for (let i = 0; i < 3; i++) {o[4 + i] += e.arc[i] * s; o[7 + i] += e.arc[i] * s}
+ if (e.farc) for (let i = 0; i < 3; i++) {o[13 + i] += e.farc[i] * s; o[16 + i] += e.farc[i] * s}
+ if (k === 'swing') {const s = Math.sin(t * 2.6); o[16] = .16; o[17] = .2 + .3 * s * s; o[18] = .6 * s + .08; o[23] = -.25 * s; return plus(o, 0, -.1 * s)}
+ // Vie du mouvement : le buste accompagne la charge, la tete suit avec un leger retard, les bras tremblent dans l'effort
+ if (PC && !EX[k].an) {const v = (u - pace(k, t - .05).u) * 20, late = pace(k, t - .13).u - u, E2 = PC.eff ** 2
+  if (LEAN.has(k)) {o[3] -= v * .022; o[1] += v * .007; o[0] -= Math.abs(v) * .004; o[2] += PC.eff * .012}
+  if (JAMBES.has(k)) o[2] += (pace(k, t + .06).u - u) * (e.B[2] - e.A[2]) * .5
+  o[24] += late * .16 - .04 * PC.eff; o[3] += Math.sin(t * 2.2) * .006
+  if (!e.r) for (let i = 0; i < 2; i++) o[5 + i * 3] += E2 * .0045 * (Math.sin(t * 27 + i * 2.1) + Math.sin(t * 19 + i * 4)) + (i ? -1 : 1) * E2 * .008 * Math.sin(t * 1.3)}
+ if (k === 'plank') {o[0] += .006 * Math.sin(t * 2.2) + .0012 * Math.sin(t * 31); o[24] += .03 * Math.sin(t * .8)}
+ return o}
+// Mains, mouvement par mouvement. m : forme ; f : pli du poignet au depart et a l'arrivee (+ vers la paume, - vers le dos)
+// D, U : sens des doigts et de la paume, dans la salle (w) ou par rapport au buste ; T : sens du pouce ; g : decalage de la main ; i1 : reglage propre a la 2e main
+const MA = {}
+const ma = (l, o) => {for (const k of l.split(' ')) MA[k] = {...MA[k], ...o}}
+const re = (k, a, b) => {const e = EX[k]; e.a = {...e.a, ...a}; e.b = {...e.b, ...b}; const A = {...BASE, ...e.a}; e.A = flat(A); e.B = flat({...A, ...e.b}); e.an = 0}
+// Poses au sol : le corps touche vraiment le tapis, les mains aussi
+re('leg', {P: [.175, 0, -PI / 2, 0], F: [.12, .2, .84]}, {P: [.2, 0, -1.65, 0], F: [.12, 1.06, .03]})
+re('crunch', {P: [.155, 0, -PI / 2, 0]}, {P: [.155, 0, -PI / 2, .62]})
+re('sup', {F: [.15, .17, -.857]}, {F: [.16, .36, -.838]})
+re('push', {P: [.437, 0, 1.265, 0], F: [.15, .24, -.875]}, {P: [.2175, .03, 1.56, 0]})
+re('climb', {P: [.437, 0, 1.265, 0], F0: [.14, .24, -.875], F1: [.14, .34, -.1]}, {F0: [.14, .34, -.1], F1: [.14, .24, -.875]})
+re('kpush', {P: [.3316, .02, .9935, 0], F: [.13, .30, -.742]}, {P: [.1533, .092, 1.38, 0]})
+re('plank', {P: [.2884, 0, 1.478, 0], F: [.15, .24, -.901]}, {P: [.2984, 0, 1.47, 0]})
+// Pousser : la barre repose dans la paume, pile au-dessus de l'avant-bras
+ma('bench incl dbb close ohp sohp chest', {f: [-.32]}); ma('squat', {f: [-.3]}); ma('skull', {f: [-.1, -.2]})
+ma('dips', {w: 1, P: [.37, 1.435, .05], T: [0, 0, 1], f: [-.35]})
+// Tirer et plier : poignet droit, il s'enroule un peu en haut
+ma('curl dbc cabc preach', {f: [0, .15]}); ma('hammer', {tw: [0], E: [.2, 0, -1], Eb: [.12, -1, -.25]}); ma('row orow lat pull', {f: [.06]})
+ma('rope', {w: 1, T: [0, 1, -.2], Tb: [0, .3, 1]}); ma('face', {w: 1, T: [0, 1, -.3], Tb: [0, .4, -1]}); ma('rope face', {pgn: .16, corde: 1}); ma('seat', {w: 1, T: [0, 1, 0], pgn: .15})
+ma('fly rfly', {w: 1, T: [0, 1, 0], pgn: .14})
+// Machines : les mains tiennent les poignees du siege
+ma('press', {w: 1, P: [.34, .66, .04], T: [0, .5, 1], pgn: .17}); ma('lext', {w: 1, P: [.33, .93, .02], T: [0, 0, 1], pgn: .17}); ma('lcurl', {w: 1, P: [.335, .56, .88], T: [0, 1, 0], E: [1, .5, -.4], pgn: .2})
+ma('calfs', {w: 1, m: 'repos', pt: 'p', P: [.17, 1.046, .27], Pb: [.17, 1.21, .283], D: [-.1, -.3, 1], U: [0, -1, -.2]})
+// Haltere tenu a deux mains sous le plateau, main d'appui sur le banc
+ma('gob', {w: 1, m: 'repos', pt: 'p', g: [-.02, .115, 0], D: [.35, 0, 1], U: [0, 1, 0]}); ma('orow', {g: [.12, 0, -.04], gb: [.02, 0, 0], i1: {w: 1, m: 'plat', P: [.12, .802, .42], D: [0, 0, 1], U: [0, -1, 0]}})
+// Au sol : paumes a plat
+ma('push climb', {w: 1, m: 'plat', P: [.33, .02, .585], D: [-.12, 0, 1], U: [0, -1, 0], E: [1, .2, -.8]}); ma('kpush', {w: 1, m: 'plat', P: [.33, .02, .615], D: [-.12, 0, 1], U: [0, -1, 0], E: [1, .2, -.8]})
+ma('plank', {w: 1, m: 'poing', P: [.155, .075, 1], D: [-.12, 0, 1], U: [-1, 0, -.12], E: [0, -1, -.5]}); ma('leg', {w: 1, m: 'plat', P: [.36, .02, .02], D: [.1, 0, 1], U: [0, -1, 0], E: [1, 0, 0]})
+ma('sup', {w: 1, m: 'plat', P: [.2, .03, 1.32], Pb: [.2, .66, 1.26], D: [0, 0, 1], Db: [0, .3, 1], U: [0, -1, 0], Ub: [0, -1, .3]})
+ma('crunch', {m: 'repos', pt: 'p', B: [.118, .93, -.05], D: [-.25, .75, -.6], U: [-.95, -.1, .25], E: [1, .1, .3]}); ma('bridge', {m: 'repos', pt: 'p', B: [.15, .02, .15], D: [-.75, -.6, 0], U: [0, 0, -1], E: [1, 0, -.3]})
+// Debout sans materiel
+ma('hinge swing wlunge heel', {m: 'repos', pt: 'p', B: [.17, .045, .03], D: [-.1, -.35, .93], U: [-.93, -.35, 0], E: [1, .1, -.9]})
+ma('air', {w: 1, m: 'repos', P: [.3, 1.07, .1], Pb: [.19, 1.28, .59], D: [0, -1, .1], Db: [0, .3, 1], U: [-1, 0, 0], Ub: [-.2, -1, .3], E: [.3, 0, -1], Eb: [.5, -1, 0]}); ma('run walk knee', {m: 'poing', tw: [8]}); ma('circ', {m: 'repos', tw: [-20]}); ma('open', {m: 'plat', tw: [0]}); ma('wpull', {w: 1, m: 'poing', T: [-1, 0, 0]})
+// Elevations : bras presque tendus, coude vers l'exterieur, il ne se retourne plus en route
+EX.rear.arc = [.19, -.19, 0]; ma('rear', {w: 1, g: [.03, -.09, -.03], gb: [.11, -.01, .02], E: [1, .2, -.4], Eb: [.05, 1, -.35]}); ma('front', {g: [0, -.04, 0], gb: [0, .02, .07], E: [1, -.3, -.7], Eb: [1, -.9, -.1]})
+// Poses et petits gestes
+ma('hips idle', {m: 'repos', pt: 'p', B: [.17, .045, .03], D: [-.1, -.35, .93], U: [-.93, -.35, 0], E: [1, .1, -.9]}); ma('idle', {i1: {m: 'plat', pt: 0, B: 0, D: 0, E: 0, T: [-1, 0, .2]}})
+ma('cross', FEM ? {m: 'repos', pt: 'p', B: [-.2, .36, .1], D: [-.9, .35, -.2], U: [0, 0, -1], i1: {B: [-.25, .43, .115], D: [-.85, .3, -.35], U: [.2, -.1, -1]}} : {m: 'repos', pt: 'p', B: [-.21, .355, .13], D: [-.82, .3, -.57], U: [.57, 0, -.82], i1: {B: [-.275, .41, .155], D: [-.71, .25, -.71], U: [.71, -.1, -.71]}})
+ma('flex', {m: 'poing', T: [0, 0, -1], f: [.35]}); ma('boxe', {m: 'poing', T: [-.6, .5, -1]}); ma('cheer', {m: 'poing'}); ma('etire', {m: 'plat', B: [0, 1.3, .1], D: [0, 1, 0], U: [-1, 0, 0]})
+const mainDe = (k, i) => {const a = MA[k] || {}; return i && a.i1 ? {...a, ...a.i1} : a}
+// Oriente la main : pouce vers K, doigts dans le prolongement de l'avant-bras f, poignet plie de fl et penche de dv
+let LI = 1, BUT = null; for (const l of arms) Object.assign(l, {qr: new T.Quaternion(), fp: FM.map(n => +(n === 'repos'))})
+const h1 = new T.Vector3(), h2 = new T.Vector3(), h3 = new T.Vector3(), h4 = new T.Vector3(), h5 = new T.Vector3(), hq = new T.Quaternion(), hq2 = new T.Quaternion(), BAS = (q, s, D, U) => {h4.copy(U).multiplyScalar(-s).normalize(); h5.copy(D).negate(); h5.addScaledVector(h4, -h5.dot(h4)).normalize(); return q.setFromRotationMatrix(mt.makeBasis(h4, h5, h3.crossVectors(h4, h5)))}
+const tient = (q, s, f, K, fl, dv, mx) => {let d = K.dot(f); h1.copy(K).addScaledVector(f, -d).normalize(); d = Math.max(-mx, Math.min(mx, d)) + dv; h1.multiplyScalar(Math.sqrt(1 - d * d)).addScaledVector(f, d)
+ h2.copy(f).addScaledVector(h1, -f.dot(h1)).normalize(); s > 0 ? h3.crossVectors(h2, h1) : h3.crossVectors(h1, h2); const c = Math.cos(fl), z = Math.sin(fl), U = h3.clone().multiplyScalar(c).addScaledVector(h2, -z); h2.multiplyScalar(c).addScaledVector(h3, z); return BAS(q, s, h2.clone(), U)}
+// D'une pose a l'autre : direction du bras, sens du pli du coude (0 devant, + vers le haut, - vers le bas : jamais par derriere), coude et poignet glissent chacun de leur cote
+const gd = new T.Vector3(), gz = new T.Vector3(), go = new T.Vector3(), gq = new T.Quaternion(), glisse = l => {
+ go.set(l.s, 0, 0); gd.set(0, -1, 0).applyQuaternion(l.h.quaternion); gz.set(0, 0, 1).applyQuaternion(l.h.quaternion).applyQuaternion(gq.setFromUnitVectors(go, gd).invert()); let a = gd, b = Math.atan2(gz.y, gz.z)
+ const S = l.S ||= {d: [gd.clone(), gd.clone()], f: [b, b], q: [l.k, l.hand].map(o => [o.quaternion.clone(), o.quaternion.clone()])}
+ for (let n = 0; n < 2; n++) {const d = S.d[n]; d.lerp(a, LI); if (d.length() < .4) d.x += l.s * .3; d.normalize(); b = S.f[n] += (b - S.f[n]) * LI; a = d}
+ basis(l.h.quaternion, a, gz.set(0, Math.sin(b), Math.cos(b)).applyQuaternion(gq.setFromUnitVectors(go, a))); [l.k, l.hand].forEach((o, n) => {const [p, q] = S.q[n]; p.slerp(o.quaternion, LI); o.quaternion.copy(q.slerp(p, LI))})
+ l.help.quaternion.identity().slerp(q1.copy(l.h.quaternion).multiply(l.inv), .5)}
+// Main a plat : elle repose sur le talon et le bout des doigts. Sens et distance de cet appui, mesures sur chaque corps
+const SEM = FEM ? [-.0349, .1994, .0628] : [-.061, .1994, .0652]; for (const l of arms) {const [a, b, h] = SEM, n = new T.Vector3(-l.s * Math.sqrt(1 - a * a - b * b), -b, a); l.sq = new T.Quaternion().setFromUnitVectors(n, new T.Vector3(-l.s, 0, 0)); l.ps = l.pp.clone().addScaledVector(n, h - n.dot(l.pp))}
+function apply(o, k, t, u) {
+ if (EX[k]?.fx && !EX[k].an) {EX[k].an = 1; apply(EX[k].A, k, 0, 0); EX[k].an = arms.map(l => l.at.clone())}
+ const e = EX[k] || NONE, [py, pz, p, uu] = o, [ny, nz] = place(e, py, pz)
+ pel.position.set(o[28] || 0, ny, nz); pel.rotation.set(p, o[25] || 0, 0); upper.rotation.set(uu, o[26] || 0, o[27] || 0)
+ const O0 = o; arms.forEach((l, i) => {
+  const o = BUT || O0, [py, pz, p, uu] = o, j = 4 + i * 3; t1.set(o[j] * l.s, o[j + 1], o[j + 2]); t2.set(o[10] * l.s, o[11], o[12]).applyAxisAngle(X, -p - uu)
+  if (e.r) t1.y -= 1; else {t1.y -= py; t1.z -= pz; t1.applyAxisAngle(X, -p - uu)}
+  t1.x = near(t1.x); t1.y -= .092; if (e.ha) {const v = u ?? 0; t1.x += l.s * mix(e.ha[0], e.hb[0], v); t1.y += mix(e.ha[1], e.hb[1], v); t1.z += mix(e.ha[2], e.hb[2], v)}
+  const goal = t1.sub(l.o).clone(), side = t2.clone(), an = e.an?.[i], co = i && !EX[k]
+  if (co) {WV = +(k === 'idle'); if (WV > .003) {const f = -.12 + .42 * Math.sin(t * 8.2); goal.lerp(t3.set(UA * .32 + FA * Math.sin(f) * .98, -UA * .86 + FA * Math.cos(f) * .98, UA * .4 + FA * .18), WV); side.lerp(t3.set(.8, -1, .3), WV)}}
+  // Chemin de la prise, regle au depart avec une main droite : il ne bouge pas, le poignet s'adapte autour
+  const A = mainDe(k, i), F = l.F, G = l.G, T3 = l.T3, v = u ?? 0, W = q => A.w ? q.applyAxisAngle(X, -p - uu) : q, V = (q, a, b = a) => q.set(mix(a[0], b[0], v) * l.s, mix(a[1], b[1], v), mix(a[2], b[2], v))
+  T3.set(e.g === 'p' ? -l.s : e.g === 's' ? l.s : 0, 0, e.g === 'n' ? 1 : 0); if (e.g === 'n') {T3.y = e.gy || 0; if (e.r || !EX[k] || e.gt) ; else T3.applyAxisAngle(X, -p - uu)}
+  limb(l, t1.copy(goal), t2.copy(side), UA, FA, -1); G.copy(t1).add(l.o); {t4.copy(T3).applyQuaternion(hq.copy(q2).invert()); hq2.setFromAxisAngle(UP, Math.atan2(t4.x, t4.z)); G.addScaledVector(t4.copy(l.nz).applyQuaternion(hq2).applyQuaternion(q2), K0.no)} l.G0.copy(G)
+  if (A.P) V(G, A.P, A.Pb).sub(pel.position).applyAxisAngle(X, -p - uu); else if (A.B) V(G, A.B, A.Bb); else if (an) G.copy(an).sub(pel.position).applyAxisAngle(X, -p - uu); else if (A.g) G.add(W(V(t4, A.g, A.gb)))
+  if (A.T) W(V(T3, A.T, A.Tb)); if (A.E) W(V(side, A.E, A.Eb))
+  const fl = A.f ? mix(A.f[0], A.f[1] ?? A.f[0], v) : 0, vg = co ? WV * .45 * Math.cos(t * 8.2 - .5) : 0, sm2 = A.m === 'plat' && A.D, pt = sm2 ? l.ps : A.pt === 'p' ? l.pp : l.pg
+  for (let n = EX[k] ? 3 : 6; n--;) {
+   F.set(0, -1, 0).applyQuaternion(q2); if (A.tw) T3.copy(l.k0).applyAxisAngle(UP, l.s * mix(A.tw[0], A.tw[1] ?? A.tw[0], v) / 57.3).applyQuaternion(q2)
+   if (A.D) {BAS(hq, l.s, W(V(h1, A.D, A.Db)), W(V(h2, A.U, A.Ub))); if (sm2) hq.multiply(l.sq)} else tient(hq, l.s, F, t4.copy(T3).normalize(), fl, vg + (A.dv || 0), A.mx ?? .55)
+   hq2.copy(q2).invert().multiply(hq); l.qr.copy(hq2)
+   hq.copy(q2).multiply(l.qr); t1.copy(G).sub(t4.copy(pt).applyQuaternion(hq)).sub(l.o); limb(l, t1, t2.copy(side), UA, K0.wr, -1)}
+  l.hand.quaternion.copy(l.qr)
+  // Poses debout : epaule, coude et poignet glissent vers la pose voulue, le bras ne peut plus se retourner
+  if (!EX[k]) glisse(l)
+  hq2.copy(l.hand.quaternion).multiply(l.r0); let tw = 2 * Math.atan2(hq2.y, hq2.w); tw -= Math.round(tw / PI / 2) * PI * 2; l.tw.rotation.y = tw / 2; l.tr = tw * l.s
+  hq.copy(q2).multiply(l.qr); l.at.copy(t1).add(l.o).add(t4.copy(l.pg).applyQuaternion(hq)).applyAxisAngle(X, p + uu).add(pel.position); l.G0.applyAxisAngle(X, p + uu).add(pel.position); l.K.set(0, 0, 1).applyQuaternion(hq).applyAxisAngle(X, p + uu)
+  const fo = FM.indexOf(A.m || (EX[k] ? 'prise' : 'repos')), I = mains[i].morphTargetInfluences; for (let n = 0; n < FM.length; n++) I[n] = EX[k] ? +(n === fo) : (l.fp[n] = mix(l.fp[n], +(n === fo), LI))
+  const po = poig[i]; po.visible = !!A.pgn; if (A.pgn) {po.position.copy(l.at); po.quaternion.setFromUnitVectors(UP, t4.copy(l.K)); po.children[0].scale.y = A.pgn; po.children[1].position.y = A.pgn / 2; po.children[2].position.y = -A.pgn / 2; po.children[1].visible = !A.corde; po.children[2].scale.y = A.corde ? 1.9 : 1}
+  if (i) {const a = MA[k]?.tige; tige.visible = !!a; if (a) {tige.position.copy(arms[0].at).add(l.at).multiplyScalar(.5); tige.scale.y = a}}})
+ legs.forEach((l, i) => {
+  const j = 13 + i * 3; let fy = o[j + 1], fz = o[j + 2]; if (e.m === 'g') {fy = e.c + .013 + (fy - e.c) * LEG; fz *= LEG} else {if (e.m === 'h') fy = ny + (fy - py) * LEG; fz = nz + (fz - pz) * LEG}
+  l.fy = fy; l.fz = fz; t1.set((o[j] - .06) * l.s, fy, fz).sub(pel.position).applyAxisAngle(X, -p).sub(l.o); t2.set(o[19] * l.s, o[20], o[21]).applyAxisAngle(X, -p)
+  limb(l, t1, t2, TH, CA, 1); q2.invert(); l.a.quaternion.setFromAxisAngle(X, o[22 + i] - p).premultiply(q2)})
+ neck.rotation.set(o[24], Math.sin(t * .9) * (EX[k] ? .03 : .1) + (o[29] || 0), -(o[27] || 0) * .6); upper.scale.z = 1 + Math.sin(t * 1.7) * .014
+ face(k, t, u);
+ {const w = t * 1.34 * PI * 2, R3 = queue.rotation, tx = k === 'run' ? .5 + .22 * Math.sin(w * 2) : k === 'cheer' ? .9 * sm(.45, .7, J) * (1 - sm(.8, 1, J)) - .25 * sm(.15, .3, J) * (1 - sm(.35, .5, J)) : k === 'danse' ? .3 * Math.cos(DTE * PI * 2) : k === 'knee' || k === 'walk' || k === 'boxe' ? .12 + .08 * Math.sin(t * 10) : .02 * Math.sin(t * 1.7), tz = k === 'run' ? .34 * Math.sin(w) : k === 'walk' || k === 'knee' ? .16 * Math.sin(t * 5.4) : -(o[27] || 0) * 1.1 + .03 * Math.sin(t * .8); if (faite === 'bun') R3.set(0, 0, 0); else if (EX[k]) {R3.x = tx; R3.z = tz} else {R3.x += (tx - R3.x) * .18; R3.z += (tz - R3.z) * .1} uVent.value.set(R3.z * .09, Math.max(0, Math.abs(R3.x) - .06) * .045)}
+ for (const n in eq) eq[n].visible = e.eq === n
+ // Accessoires qui bougent, ou qui ne vont pas avec tous les exercices
+ for (const n of ['cape', 'wings', 'halo']) wear(n, on.includes(n) && (!EX[k] || e.up)); wear('aura', on.includes('aura') && !EX[k])
+ acc.cape.rotation.x = (k === 'run' ? .5 : .1) + Math.sin(t * 1.7) * .035; for (const {w, s} of wing) w.rotation.y = s * (.3 + Math.sin(t * 1.9) * .13); acc.belt.scale.set(...(EX[k] ? (FEM ? [.46, .5, .47] : [.53, .5, .51]) : FEM ? [.67, .6, .65] : [.575, .6, .6]))
+ if (acc.aura.visible) motes.forEach((o, i) => {const u = (t * .22 + i * .618) % 1, a = i * 1.7 + t * .8; o.position.set(Math.sin(a) * .78, .1 + u * 2.6, Math.cos(a) * .6); o.scale.setScalar(Math.sin(u * PI) * 1.2 + .01)})
+ const mid = t1.copy(arms[0].at).add(arms[1].at).multiplyScalar(.5)
+ if (eq[e.eq]) {eq[e.eq].position.copy(mid); if (e.eq === 'gob') eq.gob.position.copy(arms[0].G0).add(arms[1].G0).multiplyScalar(.5); if (e.eq === 'bar' || e.eq === 'grip' || e.eq === 'wide') eq[e.eq].rotation.z = e.an ? 0 : Math.atan2(arms[1].at.y - arms[0].at.y, arms[1].at.x - arms[0].at.x)}
+ if (e.eq === 'roll') eq.roll.position.set(0, legs[0].fy + e.ro[0], legs[0].fz + e.ro[1])
+ if (e.eq === 'sled') eq.sled.position.set(0, legs[0].fy + .11, legs[0].fz + .11)
+ db.forEach((d, i) => {d.visible = e.eq === 'db' || e.eq === 'dbz' || e.eq === 'dbo' && !i; d.position.copy(arms[i].at); d.quaternion.setFromUnitVectors(X, t4.copy(arms[i].K).multiplyScalar(arms[i].K.x < 0 ? -1 : 1))})
+ let n = 0; for (const b of e.box || []) for (const x of b[6] ? [-b[6], b[6]] : [0]) {const m = boxes[n++]; m.visible = true; m.position.set(x, b[0], b[1]); m.scale.set(b[2], b[3], b[4]); m.rotation.x = b[5]}
+ for (; n < boxes.length; n++) boxes[n].visible = false
+ cables.forEach((c, i) => {const um = e.eq === 'grip' || e.eq === 'wide', ca = um ? mid : arms[i].at; c.visible = !!e.cab && !(um && i); if (!c.visible) return; t2.set((e.cab[3] || 0) * arms[i].s, e.cab[1], e.cab[2]); t3.copy(t2).sub(ca); c.scale.y = t3.length(); c.position.copy(t2).add(ca).multiplyScalar(.5); c.quaternion.setFromUnitVectors(UP, t3.normalize())})}
+
+// Un seul moteur de rendu. La grande vue est posee directement dans la page (rien a recopier) ; les petites sont recopiees
+// Qualite, du plus beau au plus leger : [nettete, details fins, ombres refaites une image sur n]
+const CRANS = [[2, 1, 1], [1.6, 1, 1], [1.3, 1, 2], [1.15, 0, 2]], QK = 'mu-3d', lu = () => {try {const q = JSON.parse(localStorage.getItem(QK)); return q && Date.now() - q.t < 2592e5 ? Math.min(CRANS.length - 1, Math.max(0, q.c | 0)) : -1} catch {return -1}}
+let cran = Math.max(0, lu()), figer = false, grand = null, doux = true, dpr = 1, seul = false, nIm = 0
+const regle = c => {cran = c; dpr = Math.min(CRANS[c][0], devicePixelRatio || 1)}; regle(cran)
+const ABS = new WeakMap(), libre = c => ABS.get(c) ?? ABS.set(c, getComputedStyle(c).position === 'absolute').get(c)
+function shoot(c) {
+ const [, fin, om] = CRANS[cran]; uRim.value.set(c.dataset.red || c.closest('.boss') ? '#ff5a3c' : '#a779ff'); uQ.value = +(fin && c.clientHeight > 200); uSweat.value = c.dataset.demo ? 1 : .35; rims.forEach((l, i) => l.color.set(c.dataset.red || c.closest('.boss') ? ['#ff7a4d', '#ff2a1a'][i] : ['#a56bff', '#7c3aed'][i]))
+ const w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr); if (!w || !h) return
+ if (c === grand) {if (buf.width !== w || buf.height !== h) R.setSize(w, h, false); if (buf.previousSibling !== c) {buf.className = c.className; buf.style.cssText = c.style.cssText + ';pointer-events:none'; buf.setAttribute('aria-hidden', 'true'); c.width = c.height = 1; c.after(buf)}}
+ else {if (c.width !== w || c.height !== h) {c.width = w; c.height = h} if (buf.width < w || buf.height < h) R.setSize(Math.max(buf.width, w), Math.max(buf.height, h), false)}
+ R.shadowMap.needsUpdate = !(seul && nIm % om); R.setViewport(0, 0, w, h); R.setScissor(0, 0, w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); R.render(S, cam); if (c === grand) return
+ const g = c.getContext('2d'); g.clearRect(0, 0, w, h); g.drawImage(buf, 0, buf.height - h, w, h, 0, 0, w, h)}
+// Si l'image saccade, on descend cran par cran. Si ca n'apporte rien (telephone en economie d'energie, limite a 30 images), on revient au plus beau
+// Cadence de l'ecran, relevee pendant la preparation : 60 images par seconde d'habitude, 30 en economie d'energie (la, inutile de baisser la qualite)
+let T0 = 0, depart = cran, mes = [], repos = 1.5, bons = 0, vu = false, vmin = 1, nv = 0, pv = 0; const bat = ms => {if (pv) {vmin = Math.min(vmin, (ms - pv) / 1000); nv++} pv = ms; if (!dead && !vu) requestAnimationFrame(bat)}; requestAnimationFrame(bat)
+function mesure(dt) {
+ if (figer || dt > .2) return; if (repos > 0) {repos -= dt; return} mes.push(dt); if (mes.length < 40) return
+ const m = mes.sort((a, b) => a - b)[20]; mes = []; doux = m < Math.max(.0205, nv > 8 ? vmin * 1.25 : 0); if (doux) {if (++bons === 5) try {localStorage.setItem(QK, JSON.stringify({c: cran, t: Date.now()}))} catch {} return}
+ bons = 0; T0 ||= m; if (cran < CRANS.length - 1) {regle(cran + 1); repos = .25; return}
+ figer = true; if (m > T0 * .85) {regle(depart); doux = true} else try {localStorage.setItem(QK, JSON.stringify({c: cran, t: Date.now()}))} catch {}}
+const seen = (c, m = 0) => {if (c.closest('[inert]')) return false; const r = c.getBoundingClientRect(); return r.width && r.bottom > -m && r.top < innerHeight + m}
+
+let rot = window.muLook?.rot ?? .3, drag = null, moved = 0, taps = 0, tapT = 0, cur = null, prev = 0, hop = -9, now = 0, clock = 0
+window.muHop = () => {hop = now}
+document.addEventListener('pointerdown', e => {if (e.target.closest?.('canvas[data-hero]')) {drag = e.clientX; moved = 0}})
+document.addEventListener('pointermove', e => {if (drag !== null) {rot += (e.clientX - drag) * .012; moved += Math.abs(e.clientX - drag); drag = e.clientX}})
+let dead = false; window.muKill = () => {dead = true; buf.remove(); R.setAnimationLoop(null); R.dispose(); R.forceContextLoss?.()}
+document.addEventListener('pointerup', () => {if (dead) return; if (drag !== null && moved < 6) {const p = performance.now(); taps = p - tapT < 1200 ? taps + 1 : 1; tapT = p; if (!window.muDanse) hop = now; window.muSound?.('hop'); if (taps === 5) {taps = 0; window.muFete?.()}} drag = null})
+document.addEventListener('pointercancel', () => drag = null)
+function hero(c, t, dt) {
+ const da = window.muDanse, face = da ? 0 : +!!c.dataset.face, bust = c.dataset.hero === 'bust' || !!c.dataset.face; sp.geometry = bust ? twist : twist2; const j = (now - hop) / 1.25, jump = !da && j >= 0 && j < 1, a = c.clientWidth / c.clientHeight
+ PC = null; J = jump ? j : 0; const cy = t % 13, gest = !da && !jump && !face && !window.muStill && cy > 9.6; TG = cy - 9.6
+ if (da) {DTE = Math.max(0, (performance.now() - da.t0) / 6e4 * da.bpm / 2); const x = DTE % 8; DTO = Math.floor(DTE / 8) % 5 === 2 ? sm(3.5, 7.5, x) * PI * 2 : Math.floor(DTE / 8) % 5 === 1 ? .35 * Math.sin(DTE * PI / 4) : 0} else if (DTO) {DTO = Math.atan2(Math.sin(DTO), Math.cos(DTO)) * Math.exp(-dt * 6); if (Math.abs(DTO) < .002) DTO = 0}
+ const k = da ? 'danse' : jump ? 'cheer' : c.dataset.win ? 'flex' : gest ? (FEM ? ['idle', 'flex', 'etire', 'boxe'] : ['idle', 'flex', 'boxe'])[Math.floor(t / 13) % (FEM ? 4 : 3)] : window.muLook.pose || (FEM ? 'hips' : 'cross'), o = frame(k, t)
+ cur = cur && !window.muStill || jump || da ? (cur || o).map((v, i) => v + (o[i] - v) * (1 - Math.exp(-dt * (da ? 24 : jump || k === 'boxe' ? 18 : 7)))) : o
+ const air = Math.min(1, Math.max(0, (j - .17) / .58))
+ man.position.set(0, jump ? 4 * air * (1 - air) * (bust ? .15 : .42) : 0, 0); man.rotation.y = rot + DTO + (jump ? sm(.12, .8, j) * PI * 2 : 0)
+ LI = window.muStill || !dt ? 1 : 1 - Math.exp(-dt * (da ? 26 : jump || k === 'boxe' ? 22 : 9)); BUT = o; dress(null); apply(cur, k, t); BUT = null
+ ZB += (Math.max(1, bust && da ? Math.max(1.85, 1.24 / a) : bust && !window.muStill ? Math.max((c.dataset.win ? 1.75 : {idle: 1.2, flex: 1.28, cheer: 1.28}[k] || 1) / 1.6 / a, k === 'etire' ? 1.3 : 1) : 1) * (face ? jump ? .8 : .6 : 1) - ZB) * (window.muStill || !dt ? 1 : 1 - Math.exp(-dt * 5)); XB += ((bust && k === 'idle' ? -.08 : 0) - XB) * (window.muStill || !dt ? 1 : 1 - Math.exp(-dt * 5)); man.position.x = XB
+ ZF += (face - ZF) * (window.muStill || !dt ? 1 : 1 - Math.exp(-dt * 5)); if (bust) {const y = mix(2.25 - .39 * ZB, FEM ? 2.15 : 2.17, ZF); man.updateMatrixWorld(true); const suitX = HD.localToWorld(t2.set(0, .85, 0)).x * ZF; cam.position.set(suitX, y + .06, 1.6 / 2 / .2493 * ZB); cam.lookAt(suitX, y, 0)} else {const z = Math.max(6.6, 2.4 / (2 * .2493 * a) + .8); cam.position.set(0, 1.7, z); cam.lookAt(0, 1.32, 0)}
+ shoot(c)}
+const FREE3 = new Set(['run', 'walk', 'knee', 'circ', 'swing'])
+function demo(c, t) {
+ const k = c.dataset.demo, e = EX[k]; if (!e) return
+ const [, cy0, cz, h] = e.v, yaw = e.y ?? e.v[0], cy = cy0 + (e.vy ?? e.dl * .55), D = h / 2 / .2493 * Math.max(1, 1.25 * c.clientHeight / c.clientWidth) / Math.min(c.dataset.z || 1, c.dataset.z > 1.1 && e.zm || 9)
+ sp.geometry = twist2; dress(k); PC = c.dataset.u || !e.A || FREE3.has(k) ? null : pace(k, t); const u = c.dataset.u ? +c.dataset.u : PC ? PC.u : 0; man.rotation.y = yaw; man.position.set(-Math.sin(yaw) * cz, 0, -Math.cos(yaw) * cz)
+ apply(frame(k, t, u), k, t, u); cam.position.set(0, cy + D * .16, D); cam.lookAt(0, cy, 0); shoot(c); c.dataset.on = 1}
+let teinte = 0, sigP = '', vusP = []
+window.muPaint = () => {const l = window.muLook; if (!l) return; teinte++; skin.color.set(l.skin); shirt.color.set(l.shirt); for (const k in HR) HR[k].visible = l.hair === k; sp.visible = !l.hair || l.hair === 'taper'; barbeP(l.barbe, l.hair); visage(l); coupe(l.hair); racine = COURT[l.hair] ? 0 : COIF[l.hair] ? .42 : 1; if (l.hc) {hair.color.set(l.hc); soie.color.set(l.hc)} for (const m of [...skinB, handM[0]]) m.color.set(l.skin); for (const m of teeB) m.color.set(l.shirt); {const c = shirt.color; uEc.value.set(c.r * .3 + c.g * .6 + c.b * .1 > .45 ? '#7a3cf0' : '#fff')} paintHead(); peindre(l)
+ const f = l.fit || 0; uF.value = f * .009; on = l.acc || [];
+ for (const k in acc) wear(k, on.includes(k)); tank = on.includes('tank'); coiffer(); dressed = 0; for (const m of mains) m.material = handM[+on.includes('gloves')]}
+window.muPaint()
+let odd = 0
+// Avatar anime coupe : si rien n'a change, on ne redessine qu'une fois par seconde au lieu de 60, la batterie dure plus
+const repose = V => {const q = !window.muStill || window.muDanse || drag !== null || now - hop < 2 ? '' : [rot, DTO, teinte, cran, ...V.map(c => [c.dataset.demo, c.dataset.hero, c.dataset.face, c.dataset.red, c.clientWidth, c.clientHeight])].join(), non = q && q === sigP && V.length === vusP.length && V.every((c, i) => c === vusP[i]) && nIm % 60; sigP = q; vusP = V; if (non) repos = .5; return non}
+const boucle = ms => {
+ if (ms / 1000 - prev < .0095) return // ecran a 120 images par seconde : une sur deux suffit, le telephone chauffe moins
+ const dt = Math.min(.1, ms / 1000 - prev); prev = ms / 1000; now += dt; if (!window.muStill) clock += dt; odd ^= 1; nIm++
+ const t = window.muStill && now - hop > 1.25 ? .9 : clock, V = []; let neufs = 2; for (const c of document.querySelectorAll('canvas[data-hero],canvas[data-demo]')) if (c.dataset.once ? !c.dataset.on && neufs && seen(c, 500) && neufs-- : seen(c)) V.push(c); if (repose(V)) return // vignettes : deux par image au plus, un peu avant qu'elles arrivent a l'ecran
+ grand = null; for (const c of V) if (c.clientHeight > 200 && c.clientHeight > (grand?.clientHeight || 0) && libre(c)) grand = c
+ if (grand && V.some(c => c !== grand && (c.clientWidth > grand.clientWidth || c.clientHeight > grand.clientHeight))) grand = null; if (!grand && buf.parentNode) buf.remove()
+ const F = V.filter(c => c !== grand && (c.dataset.hero || !c.dataset.on || odd)); seul = !!grand && !F.length; if (grand && (F.length || grand.dataset.hero || doux || odd)) F.push(grand)
+ for (const c of F) c.dataset.hero ? hero(c, t, dt) : demo(c, t)
+ if (seul) mesure(dt); else repos = .5; if (!vu) {vu = true; requestAnimationFrame(() => window.muCharge?.('perso'))}}
+const mini = () => {R.shadowMap.needsUpdate = true; R.setViewport(0, 0, 48, 48); R.setScissor(0, 0, 48, 48); cam.aspect = 1; cam.updateProjectionMatrix(); cam.position.set(0, 1.4, 7); cam.lookAt(0, 1.3, 0); R.render(S, cam)}
+// Les lampes d'abord, sinon les ombres sont preparees deux fois
+const essais = [() => {man.visible = false; mini(); man.visible = true}, () => {dress(null); apply(frame('idle', 0), 'idle', 0); mini()}, () => {dress('squat'); PC = null; apply(frame('squat', 0, 0), 'squat', 0, 0); mini()}]
+const lance = () => {if (!dead) R.setAnimationLoop(boucle)}; if (forge) forge(essais, p => window.muCharge?.('effets', p)).catch(e => console.error(e)).then(lance); else {essais[0](); lance()}
+} catch (e) {console.error(e); document.documentElement.classList.add('no3d'); window.muCharge?.('perso')}
+}
