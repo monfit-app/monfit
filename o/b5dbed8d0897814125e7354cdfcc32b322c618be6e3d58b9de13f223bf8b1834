@@ -1,0 +1,1254 @@
+// MonFit : écrans, données et sauvegarde. Le personnage 3D est dans avatar.js.
+{
+const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';')
+const J = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche']
+
+// Bibliothèque : [id, démo, muscle, nom, séries, reps, repos, consigne, pas de poids (kg), famille pour les remplacements]
+const LIB = [
+['bench', 'bench', 'Pectoraux', 'Développé couché', 4, '8-10', 120, 'Omoplates serrées, pieds au sol, descends la barre au bas des pecs.', 2.5, 'pec'],
+['incl', 'incl', 'Pectoraux', 'Développé incliné haltères', 3, '10-12', 90, 'Banc à 30°, coudes un peu rentrés.', 2, 'pec'],
+['dbb', 'dbb', 'Pectoraux', 'Développé couché haltères', 3, '8-12', 90, 'Descends les haltères au niveau des pecs, coudes un peu rentrés.', 2, 'pec'],
+['chest', 'chest', 'Pectoraux', 'Développé assis à la machine', 3, '10-12', 90, 'Dos collé au dossier, poignées à hauteur des pecs.', 5, 'pec'],
+['fly', 'fly', 'Pectoraux', 'Écartés à la poulie', 3, '12-15', 60, 'Coudes à peine pliés, serre les pecs devant toi.', 2.5, 'pec'],
+['kpush', 'kpush', 'Pectoraux', 'Pompes sur les genoux', 3, '8-12', 60, 'Corps droit des genoux à la tête, descends doucement.', 2.5, 'pec'],
+['push', 'push', 'Pectoraux', 'Pompes', 3, '12', 60, 'Corps gainé. Trop dur : mains surélevées.', 2.5, 'pec'],
+['dips', 'dips', 'Triceps', 'Dips', 3, '8-12', 90, 'Buste droit pour cibler les triceps. Trop dur : machine assistée.', 2.5, 'tri'],
+['rope', 'rope', 'Triceps', 'Extension triceps à la corde', 3, '12-15', 60, 'Coudes collés au corps, écarte la corde en bas.', 2.5, 'tri'],
+['skull', 'skull', 'Triceps', 'Barre au front', 3, '10-12', 75, 'Seuls les avant-bras bougent, descends lentement.', 2.5, 'tri'],
+['close', 'close', 'Triceps', 'Développé couché prise serrée', 3, '8-10', 90, 'Mains à largeur d\'épaules, coudes près du corps.', 2.5, 'tri'],
+['kick', 'kick', 'Triceps', 'Kickback haltères', 3, '12-15', 60, 'Bras collé au buste, seul l\'avant-bras bouge.', 1, 'tri'],
+['squat', 'squat', 'Jambes', 'Squat', 4, '8-10', 150, 'Dos gainé, genoux dans l\'axe des pieds, pousse sur tout le pied.', 5, 'cuisse'],
+['press', 'press', 'Jambes', 'Presse à cuisses', 3, '10-12', 120, 'Garde le bas du dos collé, ne verrouille pas les genoux.', 10, 'cuisse'],
+['lunge', 'lunge', 'Jambes', 'Fentes haltères', 3, '10-12', 90, 'Descends droit, le genou arrière frôle le sol. Reps par jambe.', 2, 'cuisse'],
+['gob', 'gob', 'Jambes', 'Goblet squat', 3, '12', 60, 'Haltère contre la poitrine, charge légère.', 2, 'cuisse'],
+['lext', 'lext', 'Jambes', 'Leg extension', 3, '12-15', 60, 'Marque une seconde en haut.', 5, 'cuisse'],
+['rdl', 'rdl', 'Jambes', 'Soulevé de terre roumain', 3, '10', 120, 'Recule les fesses, dos plat, barre près des jambes.', 5, 'ischio'],
+['hip', 'hip', 'Jambes', 'Hip thrust', 3, '10-12', 90, 'Haut du dos sur le banc, monte le bassin et serre les fessiers.', 5, 'ischio'],
+['lcurl', 'lcurl', 'Jambes', 'Leg curl', 3, '12-15', 60, 'Freine bien la remontée.', 5, 'ischio'],
+['calf', 'calf', 'Jambes', 'Mollets debout', 4, '15', 45, 'Monte haut, étire bien en bas.', 5, 'mollet'],
+['air', 'air', 'Jambes', 'Squat sans poids', 3, '15-20', 45, 'Talons au sol, genoux dans l\'axe des pieds.', 2.5, 'cuisse'],
+['wlunge', 'wlunge', 'Jambes', 'Fentes sans poids', 3, '10-15', 45, 'Grand pas, descends droit. Reps par jambe.', 2.5, 'cuisse'],
+['drdl', 'drdl', 'Jambes', 'Soulevé de terre roumain haltères', 3, '10-12', 90, 'Recule les fesses, dos plat, haltères près des jambes.', 2, 'ischio'],
+['bridge', 'bridge', 'Jambes', 'Pont fessier', 3, '15-20', 45, 'Haut du dos sur un banc ou un canapé calé, serre les fessiers en haut.', 2.5, 'ischio'],
+['heel', 'heel', 'Jambes', 'Mollets sans poids', 3, '15-20', 45, 'Monte haut, redescends lentement.', 2.5, 'mollet'],
+['calfs', 'calfs', 'Jambes', 'Mollets assis', 4, '15', 45, 'Monte haut, étire bien en bas.', 5, 'mollet'],
+['sup', 'sup', 'Dos', 'Superman', 3, '10-15', 45, 'Sur le ventre, décolle les bras et les jambes, tiens 1 seconde.', 2.5, 'rowing'],
+['lat', 'lat', 'Dos', 'Tirage vertical', 4, '8-12', 90, 'Tire les coudes vers le bas, poitrine sortie.', 5, 'tirage'],
+['pull', 'pull', 'Dos', 'Tractions', 3, '6-10', 120, 'Menton au-dessus de la barre. Trop dur : machine assistée.', 2.5, 'tirage'],
+['row', 'row', 'Dos', 'Rowing barre', 4, '8-10', 120, 'Dos plat, tire la barre vers le nombril.', 2.5, 'rowing'],
+['seat', 'seat', 'Dos', 'Rowing assis à la poulie', 3, '10-12', 90, 'Serre les omoplates sans balancer le buste.', 5, 'rowing'],
+['orow', 'orow', 'Dos', 'Rowing haltère à un bras', 3, '10-12', 60, 'Une main sur le banc, tire le coude vers la hanche. Reps par bras.', 2, 'rowing'],
+['face', 'face', 'Dos', 'Face pull', 3, '15', 60, 'Tire vers le visage, coudes hauts.', 2.5, 'arriere'],
+['curl', 'curl', 'Biceps', 'Curl barre', 3, '10-12', 75, 'Coudes fixes, pas d\'élan.', 2.5, 'bi'],
+['dbc', 'dbc', 'Biceps', 'Curl haltères', 3, '10-12', 60, 'Paumes vers le haut, coudes fixes.', 2, 'bi'],
+['hammer', 'hammer', 'Biceps', 'Curl marteau', 3, '12', 60, 'Paumes face à face.', 2, 'bi'],
+['preach', 'preach', 'Biceps', 'Curl au pupitre', 3, '10-12', 60, 'Bras à plat sur le pupitre, descends lentement.', 2.5, 'bi'],
+['cabc', 'cabc', 'Biceps', 'Curl à la poulie basse', 3, '12-15', 60, 'Coudes collés au corps, garde la tension du début à la fin.', 2.5, 'bi'],
+['ohp', 'ohp', 'Épaules', 'Développé militaire', 4, '8-10', 120, 'Abdos et fessiers serrés, ne cambre pas.', 2.5, 'epaule'],
+['sohp', 'sohp', 'Épaules', 'Développé épaules assis', 3, '8-12', 90, 'Dos calé au dossier, monte les haltères sans les cogner.', 2, 'epaule'],
+['side', 'side', 'Épaules', 'Élévations latérales', 4, '12-15', 60, 'Charge légère, monte à hauteur d\'épaule.', 1, 'elevation'],
+['front', 'front', 'Épaules', 'Élévations frontales', 3, '12', 60, 'Monte à hauteur d\'épaule, sans élan.', 1, 'elevation'],
+['rear', 'rear', 'Épaules', 'Oiseau haltères', 3, '15', 60, 'Buste penché, ouvre les bras sans élan.', 1, 'arriere'],
+['rfly', 'rfly', 'Épaules', 'Oiseau à la poulie', 3, '15', 60, 'Poulies croisées, ouvre les bras à l\'horizontale.', 2.5, 'arriere'],
+['plank', 'plank', 'Abdos', 'Gainage', 3, '45 s', 45, 'Corps aligné, respire. Note les secondes.', 2.5, 'abdo'],
+['leg', 'leg', 'Abdos', 'Relevé de jambes', 3, '10-15', 60, 'Enroule le bassin, descends lentement.', 2.5, 'abdo'],
+['crunch', 'crunch', 'Abdos', 'Crunch', 3, '15-20', 45, 'Décolle les épaules et souffle en haut, sans tirer sur la nuque.', 2.5, 'abdo'],
+['climb', 'climb', 'Abdos', 'Mountain climbers', 3, '30 s', 45, 'Mains sous les épaules, ramène un genou puis l\'autre.', 2.5, 'abdo']]
+const mkx = l => ({id: l[0], n: l[3], s: l[4], r: l[5], t: l[6], c: l[7]}), pick = s => s.split(' ').map(i => mkx(LIB.find(l => l[0] === i)))
+// Relie un nom d'exercice à sa démo
+const NAMES = [[/goblet/, 'gob'], [/face ?pull/, 'face'], [/leg ?ext/, 'lext'], [/leg ?curl/, 'lcurl'], [/ecarte|butterfly|pec ?deck/, 'fly'], [/frontale/, 'front'], [/kick ?back/, 'kick'], [/(couche|developpe).*serre/, 'close'], [/fente|lunge/, 'lunge'], [/hip ?thrust|fessier/, 'hip'], [/mollets? assis/, 'calfs'], [/traction|pull ?up/, 'pull'], [/un bras|unilat/, 'orow'], [/pupitre|larry/, 'preach'], [/curl.*poulie/, 'cabc'], [/crunch/, 'crunch'], [/climber/, 'climb'], [/oiseau.*poulie/, 'rfly'], [/epaule.*(assis|machine)/, 'sohp'], [/chest ?press/, 'chest'], [/inclin/, 'incl'], [/couche.*halt/, 'dbb'], [/couch|bench/, 'bench'], [/dip/, 'dips'], [/corde|poulie haute|pushdown/, 'rope'], [/front/, 'skull'], [/squat/, 'squat'], [/presse/, 'press'], [/souleve|roumain/, 'rdl'], [/mollet/, 'calf'], [/rowing assis|tirage horiz/, 'seat'], [/tirage/, 'lat'], [/rowing/, 'row'], [/marteau/, 'hammer'], [/curl/, 'curl'], [/militaire|developpe epaule/, 'ohp'], [/laterale/, 'side'], [/oiseau/, 'rear'], [/gainage|planche/, 'plank'], [/releve.* jambe/, 'leg'], [/pompe/, 'push']]
+const norm = n => String(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const EXACT = new Map(LIB.map(l => [norm(l[3]), l[1]])), find = n => EXACT.get(norm(n)) || (NAMES.find(x => x[0].test(norm(n))) || [])[1]
+const INFO = new Map(), info = x => {const q = x.id + '|' + x.n; if (!INFO.has(q)) INFO.set(q, LIB.find(l => l[1] === find(x.n)) || LIB.find(l => l[0] === x.id)); return INFO.get(q)}, inc = x => info(x)?.[8] ?? 2.5
+const muscle = n => (LIB.find(l => l[1] === find(n)) || [])[2]
+// Bonne position : place-toi | le geste | respire | évite
+const POS = Object.fromEntries(Object.entries({
+kpush: 'Genoux au sol sur un tapis, mains un peu plus larges que les épaules, corps droit des genoux à la tête.|Descends la poitrine près du sol, coudes un peu rentrés, puis repousse le sol.|Inspire en descendant, souffle en poussant.|Lever les fesses, creuser le dos.',
+air: 'Pieds à largeur d\'épaules, pointes un peu ouvertes, bras devant toi.|Recule les fesses et descends, talons au sol, puis pousse sur tout le pied.|Inspire en descendant, souffle en remontant.|Rentrer les genoux, lever les talons.',
+wlunge: 'Debout, buste droit, mains sur les hanches.|Fais un grand pas, descends tout droit, puis pousse sur le talon avant.|Inspire en descendant, souffle en remontant.|Faire un pas trop court, pencher le buste.',
+drdl: 'Debout, un haltère dans chaque main devant les cuisses, genoux un peu pliés.|Recule les fesses, dos plat. Arrête quand l\'arrière des cuisses tire, puis remonte.|Inspire en descendant, souffle en remontant.|Arrondir le dos, éloigner les haltères des jambes.',
+bridge: 'Haut du dos sur un banc ou un canapé bien calé, pieds à plat.|Monte le bassin, serre les fessiers 1 seconde, redescends doucement.|Souffle en montant, inspire en descendant.|Cambrer le dos, pousser sur la pointe des pieds.',
+heel: 'Debout, pieds à largeur de hanches, une main sur un mur si besoin.|Monte sur la pointe des pieds, tiens 1 seconde, redescends lentement.|Respire normalement.|Rebondir, plier les genoux.',
+sup: 'Allongé sur le ventre, bras devant toi, regard vers le sol.|Décolle un peu les bras et les jambes, tiens 1 seconde, repose doucement.|Souffle en montant, inspire en descendant.|Lever la tête, monter trop haut ou avec élan.',
+bench: 'Yeux sous la barre, omoplates serrées, pieds à plat. Mains un peu plus larges que les épaules, pouces autour de la barre.|Descends la barre au bas des pecs, coudes à mi-chemin entre le corps et la ligne des épaules, puis pousse.|Inspire en descendant, souffle en poussant.|Faire rebondir la barre, décoller les fesses. Lourd et seul : règle les sécurités.',
+incl: 'Banc à 30°, omoplates serrées, pieds à plat, haltères au-dessus des épaules.|Descends les haltères en haut des pecs, coudes un peu rentrés, puis pousse.|Inspire en descendant, souffle en poussant.|Mettre le banc trop droit : ce sont les épaules qui prennent tout.',
+dbb: 'Omoplates serrées, pieds à plat, haltères au-dessus des pecs, poignets droits.|Descends jusqu\'au niveau des pecs, coudes un peu rentrés, puis pousse.|Inspire en descendant, souffle en poussant.|Descendre si bas que les épaules tirent, cogner les haltères en haut.',
+chest: 'Règle le siège : poignées à hauteur des pecs. Dos et tête collés au dossier.|Pousse sans verrouiller les coudes, puis reviens lentement.|Souffle en poussant, inspire en revenant.|Avancer les épaules ou décoller le dos.',
+fly: 'Un pied devant l\'autre, buste un peu penché, coudes à peine pliés.|Rapproche les mains comme pour serrer un arbre, tiens 1 seconde, puis ouvre lentement.|Souffle en fermant, inspire en ouvrant.|Plier les coudes pour pousser, partir trop loin derrière.',
+push: 'Mains un peu plus larges que les épaules, corps droit de la tête aux talons, ventre et fessiers serrés.|Descends la poitrine près du sol, coudes un peu rentrés, puis repousse le sol.|Inspire en descendant, souffle en poussant.|Laisser tomber le bassin, avancer la tête.',
+dips: 'Bras tendus, épaules basses, loin des oreilles, buste presque droit.|Descends jusqu\'à avoir les coudes à angle droit, puis pousse.|Inspire en descendant, souffle en montant.|Descendre trop bas ou laisser les épaules remonter.',
+rope: 'Debout, genoux un peu pliés, coudes collés au corps.|Tends les bras vers le bas, écarte la corde, serre 1 seconde, remonte lentement.|Souffle en descendant, inspire en remontant.|Laisser les coudes avancer, pousser avec le poids du corps.',
+skull: 'Allongé, bras tendus un peu inclinés vers l\'arrière, mains à largeur d\'épaules.|Plie seulement les coudes, descends la barre vers le haut du front, puis tends les bras.|Inspire en descendant, souffle en tendant.|Écarter les coudes, descendre vite au-dessus de la tête.',
+close: 'Comme au développé couché, mais les mains à largeur d\'épaules, poignets droits.|Descends au bas des pecs, coudes près du corps, puis pousse.|Inspire en descendant, souffle en poussant.|Serrer trop les mains : ça tord les poignets.',
+kick: 'Buste penché, dos plat, bras collé au buste et parallèle au sol.|Tends l\'avant-bras vers l\'arrière, serre 1 seconde, reviens lentement.|Souffle en tendant, inspire en revenant.|Balancer l\'haltère, laisser tomber le coude.',
+squat: 'Barre sur le haut du dos, pas sur la nuque. Pieds à largeur d\'épaules, pointes un peu ouvertes.|Recule les fesses et plie les genoux. Descends tant que ton dos reste plat, puis pousse sur tout le pied.|Inspire et serre le ventre avant de descendre, souffle en remontant.|Rentrer les genoux, lever les talons, arrondir le dos.',
+press: 'Dos et fesses collés au siège, pieds à largeur d\'épaules au milieu du plateau.|Descends tant que le bas du dos reste collé, puis pousse avec tout le pied.|Inspire en descendant, souffle en poussant.|Verrouiller les genoux en haut, décoller les fesses.',
+lunge: 'Debout, buste droit, un haltère de chaque côté, regard devant.|Fais un grand pas, descends tout droit jusqu\'à frôler le sol, puis pousse sur le talon avant.|Inspire en descendant, souffle en remontant.|Faire un pas trop court, laisser le genou avant partir vers l\'intérieur.',
+gob: 'Haltère contre la poitrine, pieds à largeur d\'épaules, pointes un peu ouvertes.|Descends entre tes jambes, poitrine haute, puis pousse sur tout le pied.|Inspire en descendant, souffle en remontant.|Laisser l\'haltère tirer le buste vers l\'avant, lever les talons.',
+lext: 'Dos collé, genoux au bord du siège, en face de l\'axe de la machine. Boudin sur le bas du tibia.|Tends les jambes, tiens 1 seconde, redescends lentement.|Souffle en montant, inspire en descendant.|Donner un coup de pied, laisser retomber le poids.',
+rdl: 'Debout, barre contre les cuisses, genoux un peu pliés, épaules en arrière.|Recule les fesses, la barre glisse le long des jambes. Arrête quand l\'arrière des cuisses tire, puis remonte.|Inspire et serre le ventre en descendant, souffle en remontant.|Arrondir le dos, plier les genoux comme au squat, éloigner la barre.',
+hip: 'Haut du dos au bord du banc, barre sur le pli des hanches avec une mousse, pieds à plat.|Monte le bassin jusqu\'à aligner épaules, hanches et genoux. Serre les fessiers 1 seconde.|Souffle en montant, inspire en descendant.|Cambrer en haut : garde le menton rentré et les côtes basses.',
+lcurl: 'Genoux juste après le bord du banc, boudin au-dessus des talons, hanches collées.|Ramène les talons vers les fesses, puis redescends en 3 secondes.|Souffle en pliant, inspire en revenant.|Décoller les hanches, relâcher d\'un coup.',
+calf: 'Avant du pied sur la cale, talons dans le vide, jambes presque tendues.|Monte le plus haut possible, tiens 1 seconde, puis descends sous la cale.|Souffle en montant, inspire en descendant.|Rebondir en bas, faire des petites reps.',
+calfs: 'Avant du pied sur la cale, boudin sur le bas des cuisses, dos droit.|Monte haut, tiens 1 seconde, puis laisse descendre les talons.|Souffle en montant, inspire en descendant.|Rebondir en bas, tirer avec les bras.',
+lat: 'Cuisses bien calées, mains plus larges que les épaules, poitrine sortie.|Baisse d\'abord les épaules, puis tire les coudes vers le bas jusqu\'au haut des pecs. Remonte lentement.|Souffle en tirant, inspire en remontant.|Tirer derrière la nuque, se balancer en arrière.',
+pull: 'Mains un peu plus larges que les épaules, ventre serré, jambes calmes.|Baisse les épaules, tire les coudes vers le bas, menton au-dessus de la barre. Descends lentement, bras presque tendus.|Souffle en montant, inspire en descendant.|Se balancer, se laisser tomber en bas.',
+row: 'Genoux un peu pliés, buste penché, dos plat, regard au sol devant toi.|Tire la barre vers le nombril, serre les omoplates, redescends lentement.|Souffle en tirant, inspire en descendant.|Arrondir le dos, se redresser pour prendre de l\'élan.',
+seat: 'Pieds calés, genoux un peu pliés, dos droit, épaules basses.|Tire la poignée vers le nombril, serre les omoplates 1 seconde, reviens lentement.|Souffle en tirant, inspire en revenant.|Balancer le buste, monter les épaules.',
+orow: 'Une main sur le banc, dos plat et parallèle au sol, bras qui tire bien tendu.|Tire le coude vers la hanche, puis descends lentement.|Souffle en tirant, inspire en descendant.|Tourner le buste pour aider, tirer vers l\'épaule.',
+face: 'Poulie à hauteur du visage, un pied en arrière, ventre serré.|Tire la corde vers le front en écartant les mains, coudes hauts. Tiens 1 seconde.|Souffle en tirant, inspire en revenant.|Mettre trop lourd, se pencher en arrière.',
+curl: 'Debout, ventre serré, mains à largeur d\'épaules, coudes près du corps.|Monte la barre sans bouger les coudes, puis descends en 2 ou 3 secondes.|Souffle en montant, inspire en descendant.|Lancer la barre avec le dos.',
+dbc: 'Debout, épaules basses, paumes vers l\'avant, coudes près du corps.|Monte sans bouger les coudes, serre en haut, puis descends lentement.|Souffle en montant, inspire en descendant.|Se balancer, avancer les coudes.',
+hammer: 'Debout, paumes face à face, coudes près du corps, poignets droits.|Monte les haltères comme deux marteaux, puis descends lentement.|Souffle en montant, inspire en descendant.|Se balancer, casser les poignets.',
+preach: 'Aisselles calées en haut du pupitre, bras à plat dessus.|Monte la barre, puis descends lentement jusqu\'à presque tendre les bras.|Souffle en montant, inspire en descendant.|Tendre les coudes d\'un coup en bas.',
+cabc: 'Debout à un pas de la poulie, coudes collés au corps, ventre serré.|Monte la barre vers les épaules, puis descends lentement sans relâcher.|Souffle en montant, inspire en descendant.|Reculer le buste, laisser les coudes avancer.',
+ohp: 'Barre en haut des pecs, mains un peu plus larges que les épaules, ventre et fessiers serrés.|Rentre le menton, pousse la barre tout droit, bras près des oreilles en haut.|Inspire en bas, souffle en poussant.|Cambrer le bas du dos, pousser avec les jambes.',
+sohp: 'Dos et tête calés au dossier, haltères à hauteur des oreilles, coudes un peu devant toi.|Pousse vers le haut, puis redescends lentement.|Souffle en poussant, inspire en descendant.|Cambrer, cogner les haltères en haut.',
+side: 'Debout, coudes un peu pliés, haltères le long du corps.|Monte les bras sur les côtés jusqu\'aux épaules, coudes d\'abord, puis descends lentement.|Souffle en montant, inspire en descendant.|Hausser les épaules, prendre de l\'élan, mettre trop lourd.',
+front: 'Debout, ventre et fessiers serrés, haltères devant les cuisses.|Monte les bras devant toi jusqu\'aux épaules, puis descends lentement.|Souffle en montant, inspire en descendant.|Partir en arrière pour s\'aider.',
+rear: 'Buste penché presque à plat, dos plat, coudes un peu pliés, paumes face à face.|Ouvre les bras sur les côtés, tiens 1 seconde, redescends lentement.|Souffle en ouvrant, inspire en revenant.|Se redresser pour prendre de l\'élan, mettre trop lourd.',
+rfly: 'Poulies à hauteur d\'épaules, câbles croisés, coudes à peine pliés.|Ouvre les bras à l\'horizontale, tiens 1 seconde, reviens lentement.|Souffle en ouvrant, inspire en revenant.|Hausser les épaules, tirer avec le dos.',
+plank: 'Coudes sous les épaules, corps droit de la tête aux talons.|Serre le ventre et les fessiers, repousse le sol avec les avant-bras.|Respire doucement, sans bloquer.|Creuser le dos, monter les fesses, lever la tête.',
+leg: 'Allongé, bas du dos collé au sol, mains à plat à côté de toi.|Monte les jambes, décolle un peu le bassin, puis descends lentement.|Souffle en montant, inspire en descendant.|Creuser le dos : descends moins bas ou plie les genoux.',
+crunch: 'Allongé, pieds à plat, mains sur les tempes, coudes ouverts.|Enroule le haut du dos, décolle les épaules, tiens 1 seconde, redescends lentement.|Souffle en montant, inspire en descendant.|Tirer sur la nuque, monter tout le dos.',
+climb: 'Mains sous les épaules, bras tendus, corps droit, ventre serré.|Ramène un genou vers la poitrine, puis l\'autre, à un rythme régulier.|Respire en rythme, sans bloquer.|Monter les fesses, rebondir.',
+walk: 'Buste droit ou à peine penché, épaules basses, regard devant.|Fais des petits pas, pose tout le pied et pousse sur le talon.|Respire par le ventre, régulièrement.|T\'accrocher aux barres : tu travailles beaucoup moins.',
+run: 'Buste grand, épaules relâchées, coudes pliés, regard devant.|Petits pas légers, le pied se pose sous toi, pas loin devant.|Trouve un rythme : tu dois pouvoir parler.|Partir trop vite, taper fort des talons.'
+}).map(([k, v]) => [k, v.split('|')]))
+const POSN = ['Place-toi', 'Le geste', 'Respire', 'Évite'], posOf = x => POS[info(x)?.[0]]
+const posCard = p => p ? `<div class="pos"><dl>${p.map((t, i) => `<div><dt>${POSN[i]}</dt><dd>${t}</dd></div>`).join('')}</dl></div>` : ''
+// Échauffement de début de séance : [démo, nom, secondes, consigne, ce qu'on dit à la moitié]
+const WU = {
+knee: ['knee', 'Montées de genoux', 40, 'Sur place, sans courir. Buste droit, les bras suivent.'],
+circ: ['circ', 'Cercles de bras', 30, 'De grands cercles lents, épaules basses.', 'Change de sens'],
+open: ['open', 'Ouvertures de bras', 30, 'Ouvre grand à hauteur d\'épaules, puis referme devant toi. Sans à-coup.'],
+wpush: ['push', 'Pompes faciles', 30, 'Lentement, genoux au sol ou mains sur un banc. Garde de la force.'],
+wpull: ['wpull', 'Tirage sans poids', 30, 'Bras en haut, tire les coudes vers le bas et serre les omoplates.'],
+hinge: ['hinge', 'Bascule des hanches', 30, 'Mains sur les hanches. Recule les fesses, dos plat, puis redresse-toi.'],
+air: ['air', 'Squats sans poids', 40, 'Talons au sol, genoux dans l\'axe des pieds. Descends un peu plus à chaque fois.'],
+swing: ['swing', 'Balanciers de jambe', 40, 'Tiens-toi à un appui. Balance la jambe devant puis derrière, buste droit.', 'Change de jambe'],
+lung: ['wlunge', 'Fentes sans poids', 40, 'Fais un grand pas, descends droit, puis change de jambe à chaque fois.'],
+heel: ['heel', 'Montées sur pointes', 30, 'Monte haut, redescends lentement.'],
+wplank: ['plank', 'Gainage court', 20, 'Corps droit, ventre serré, respire.']}
+// Les mouvements suivent les muscles de la séance
+function moves(d) {
+ const g = new Set(d.x.map(x => muscle(x.n))), has = (...m) => m.some(z => g.has(z)), up = has('Pectoraux', 'Triceps', 'Épaules', 'Dos', 'Biceps'), L = ['knee']
+ if (!d.x.length) L.push('swing', 'lung', 'heel')
+ else {
+  if (up || !has('Jambes')) L.push('circ', 'open'); if (has('Dos')) L.push('wpull', 'hinge'); if (has('Pectoraux', 'Triceps', 'Épaules')) L.push('wpush')
+  if (has('Jambes')) L.push(...up ? ['air'] : ['swing', 'hinge', 'air', 'heel']); if (has('Abdos')) L.push('wplank')}
+ const no = {genoux: ['knee', 'air', 'lung'], dos: ['hinge'], epaules: ['wpush', 'wpull', 'open']}[plan.ob?.pain] || [], R = L.filter(i => !no.includes(i)); for (const i of ['circ', 'swing']) if (R.length < 3 && !R.includes(i)) R.push(i)
+ return R.map(i => WU[i])}
+// Voix du coach pendant la série : des rappels courts, dits l'un après l'autre
+const CUE = Object.fromEntries(Object.entries({
+kpush: 'Ventre et fessiers serrés|Descends la poitrine doucement|Repousse le sol|Corps droit jusqu\'aux genoux',
+air: 'Talons au sol, dos droit|Pousse les genoux vers l\'extérieur|Poitrine haute|Pousse sur tout le pied',
+wlunge: 'Buste droit, descends tout droit|Pousse sur le talon avant|Ventre serré|Garde l\'équilibre',
+drdl: 'Recule les fesses, dos plat|Haltères près des jambes|Sens l\'arrière des cuisses s\'étirer|Remonte en serrant les fessiers',
+bridge: 'Serre fort les fessiers en haut|Pousse dans les talons|Ne cambre pas|Redescends doucement',
+heel: 'Monte le plus haut possible|Tiens une seconde en haut|Redescends lentement|Pas de rebond',
+sup: 'Monte doucement, sans élan|Serre les fessiers et le dos|Regarde le sol|Tiens une seconde',
+bench: 'Omoplates serrées, poitrine sortie|Descends doucement, contrôle la barre|Pousse fort avec les pecs|Pieds bien ancrés au sol',
+incl: 'Omoplates serrées contre le banc|Coudes un peu rentrés|Pousse avec le haut des pecs|Freine la descente',
+dbb: 'Omoplates serrées|Descends lentement, sens les pecs s\'étirer|Pousse et serre les pecs|Garde les poignets droits',
+chest: 'Dos bien collé au dossier|Pousse avec les pecs, pas avec les épaules|Reviens lentement|Épaules basses',
+fly: 'Garde les coudes à peine pliés|Serre bien les pecs devant toi|Ouvre doucement, garde la tension|Épaules basses',
+push: 'Ventre et fessiers serrés|Descends la poitrine, pas la tête|Repousse le sol avec les pecs|Garde le corps bien droit',
+dips: 'Épaules basses, loin des oreilles|Buste droit, pousse avec les triceps|Descends doucement|Tends bien les bras en haut',
+rope: 'Colle tes coudes au corps|Écarte la corde en bas, serre les triceps|Remonte lentement|Ne pousse pas avec le dos',
+skull: 'Coudes serrés, ils ne bougent pas|Descends lentement|Tends les bras avec les triceps|Garde les poignets droits',
+close: 'Coudes près du corps|Descends doucement|Pousse avec les triceps|Omoplates serrées',
+kick: 'Garde le coude haut et fixe|Tends le bras, serre le triceps|Reviens lentement|Dos plat',
+squat: 'Ventre serré, dos droit|Pousse les genoux vers l\'extérieur|Pousse sur tout le pied|Poitrine haute, regarde devant',
+press: 'Bas du dos collé au siège|Pousse avec tout le pied|Descends lentement|Ne verrouille pas les genoux',
+lunge: 'Buste droit, descends tout droit|Pousse sur le talon avant|Garde le genou dans l\'axe du pied|Ventre serré',
+gob: 'Haltère collé à la poitrine|Poitrine haute, dos droit|Pousse les genoux vers l\'extérieur|Pousse sur tout le pied',
+lext: 'Serre les cuisses en haut|Redescends lentement|Fesses collées au siège|Pas d\'élan',
+rdl: 'Recule les fesses, dos plat|Garde la barre près des jambes|Sens l\'arrière des cuisses s\'étirer|Remonte en serrant les fessiers',
+hip: 'Serre fort les fessiers en haut|Menton rentré, ne cambre pas|Pousse dans les talons|Redescends doucement',
+lcurl: 'Hanches bien collées|Tire les talons vers les fesses|Freine le retour|Serre l\'arrière des cuisses',
+calf: 'Monte le plus haut possible|Tiens une seconde en haut|Étire bien en bas|Pas de rebond',
+calfs: 'Monte le plus haut possible|Tiens une seconde en haut|Étire bien en bas|Pas de rebond',
+lat: 'Sors la poitrine, épaules basses|Tire avec les coudes, pas avec les mains|Serre bien les dorsaux en bas|Remonte lentement, sans relâcher',
+pull: 'Sors la poitrine, serre les omoplates|Tire avec les coudes, recrute bien les dorsaux|Descends lentement, contrôle|Ventre serré, ne te balance pas',
+row: 'Dos plat, ventre serré|Tire les coudes vers l\'arrière|Serre les omoplates en haut|Redescends doucement',
+seat: 'Poitrine sortie, dos droit|Tire les coudes vers l\'arrière|Serre les omoplates une seconde|Reviens lentement, sans te pencher',
+orow: 'Tire le coude vers la hanche|Dos plat, ne tourne pas le buste|Serre le dorsal en haut|Descends lentement',
+face: 'Coudes hauts, écarte la corde|Serre l\'arrière des épaules|Reviens doucement|Ventre serré, ne te penche pas',
+curl: 'Coudes fixes, près du corps|Serre le biceps en haut|Descends lentement|Pas d\'élan avec le dos',
+dbc: 'Coudes fixes, près du corps|Serre le biceps en haut|Descends lentement|Ne te balance pas',
+hammer: 'Paumes face à face, poignets droits|Coudes fixes|Descends lentement|Ne te balance pas',
+preach: 'Garde les bras collés au pupitre|Serre le biceps en haut|Descends tout doucement|Ne tends pas les coudes d\'un coup',
+cabc: 'Coudes collés au corps|Serre le biceps en haut|Garde la tension en descendant|Buste droit',
+ohp: 'Ventre et fessiers serrés, ne cambre pas|Pousse tout droit vers le haut|Redescends en contrôlant|Garde les poignets droits',
+sohp: 'Dos collé au dossier|Pousse vers le haut avec les épaules|Redescends lentement|Ventre serré, ne cambre pas',
+side: 'Monte avec les coudes, pas avec les mains|Épaules basses, loin des oreilles|Freine la descente|Pas d\'élan',
+front: 'Ventre serré, ne pars pas en arrière|Arrête à hauteur d\'épaules|Descends lentement|Pas d\'élan',
+rear: 'Dos plat, garde le buste penché|Ouvre avec l\'arrière des épaules|Descends lentement|Pas d\'élan',
+rfly: 'Bras presque tendus, épaules basses|Ouvre avec l\'arrière des épaules|Reviens lentement|Ventre serré',
+plank: 'Serre le ventre et les fessiers|Respire, ne bloque pas|Repousse le sol avec les avant-bras|Garde le corps bien droit',
+leg: 'Bas du dos collé au sol|Descends les jambes lentement|Enroule le bassin en haut|Souffle en montant',
+crunch: 'Souffle en montant, serre les abdos|Ne tire pas sur ta nuque|Redescends lentement|Tiens une seconde en haut',
+climb: 'Ventre serré, fesses basses|Mains sous les épaules|Garde le rythme et respire|Ramène bien les genoux'
+}).map(([k, v]) => [k, v.split('|')]))
+
+// Cardio : v en km/h, g = pente en %
+const KIND = {walk: {n: 'Marche inclinée', v: 4, g: 15, lo: 4, hi: 8, c: 'Lâche les barres si tu peux. Si tu souffles trop ou que les mollets tirent, baisse la pente.'}, run: {n: 'Course à pied', v: 8, g: 0, lo: 4, hi: 20, c: '5 min tranquilles pour commencer, puis une allure où tu peux encore parler.'}}
+const mkc = (k, m = 30) => ({k, n: KIND[k].n, m, v: KIND[k].v, g: KIND[k].g, c: KIND[k].c})
+const START = () => ({v: 2, at: 0, kg: 82.5, days: [
+ {f: 'Triceps et pecs', m: 'push', c: mkc('walk'), x: pick('bench incl dips rope skull')},
+ {f: 'Jambes', m: 'squat', c: mkc('walk'), x: pick('squat press rdl lext lcurl calf')},
+ {f: 'Course à pied', m: 'run', c: mkc('run'), x: []},
+ {f: 'Dos et biceps', m: 'curl', c: mkc('walk'), x: pick('lat row seat face curl hammer')},
+ {f: 'Épaules et abdos', m: 'press', c: mkc('walk'), x: pick('ohp side rear plank leg')},
+ {f: 'Repos', m: 'idle', c: {...mkc('walk'), off: true}, x: []},
+ {f: 'Course à pied', m: 'run', c: mkc('run'), x: []}]})
+// Convertit un programme enregistré avant la version 2
+function mig(p) {
+ if (p.v >= 2) return false
+ p.days.forEach((d, i) => {
+  if (i === 5) {if (d.m === 'run') Object.assign(d, {f: 'Repos', m: 'idle', x: []}); d.c = {...mkc('walk'), off: true}}
+  else if (i === 2 || i === 6) {d.c = mkc('run'); if (!d.x.length) Object.assign(d, {f: 'Course à pied', m: 'run'})} else d.c = mkc('walk')})
+ p.kg = p.kg || 82.5; p.v = 2; return true}
+
+let sb = null // séance d'essai : copie en mémoire, rien n'est écrit
+const get = (k, d) => {try {return JSON.parse(sb && k in sb.m ? sb.m[k] : localStorage.getItem(k)) || d} catch {return d}}, put = (k, v) => {if (sb && k !== 'mu-jour') {sb.m[k] = JSON.stringify(v); return} try {localStorage.setItem(k, JSON.stringify(v))} catch {if (/plan|logs/.test(k)) plein()}}
+// Écriture refusée (mémoire pleine) : on le dit, sauf si le compte garde déjà tout
+let pleinA = 0
+const plein = () => {if (Date.now() - pleinA < 6e4) return; pleinA = Date.now(); setTimeout(() => {says(ready ? 'Tes données sont gardées sur ton compte, mais plus sur cet appareil.' : 'Attention : cet appareil n\'arrive plus à enregistrer.'); if (!ready) say('Mémoire pleine : ta séance n\'est pas enregistrée. Libère de la place sur ton téléphone.', null)}, 1500)}
+let plan = get('mu-plan', null) || START(), logs = get('mu-logs', {}), off = 0, col = null, ready = false, restEnd = 0, ed = null, undoFn = null, ut, ac, sync = 'Tes données sont gardées sur cet appareil.', per = 'Mois', met = 'vol', libq = '', libid = null
+mig(plan)
+const fix = () => {plan.look = plan.look || {skin: '#6b4028', shirt: '#26221f'}; plan.cm = plan.cm || 172; plan.w = plan.w || []; plan.name = plan.name || ''}
+fix()
+const prefs = get('mu-prefs', {sound: true, still: false})
+const today = () => (new Date().getDay() + 6) % 7
+const act = d => d.x.length > 0 || !d.c.off
+// Exercice ajouté un jour de repos : pas de cardio imposé (sauf s'il en a déjà fait)
+const noC = (d, l) => d.x.length > 0 && !!d.c.off && !(l && secs(l.cardio))
+// Formules ACSM : consommation d'oxygène (ml/kg/min), puis environ 5 kcal par litre
+const kpm = c => {const s = c.v * 1000 / 60, g = c.g / 100; return (3.5 + (c.k === 'run' ? .2 * s + .9 * s * g : .1 * s + 1.8 * s * g)) * plan.kg / 200}
+const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
+const shift = (d, n) => {const x = new Date(d); x.setHours(12, 0, 0, 0); x.setDate(x.getDate() + n); return x}
+const monday = (o = 0) => shift(new Date(), -today() + o * 7)
+// Si la semaine change pendant l'effort (dimanche minuit), on reste sur la semaine de la séance en cours
+let semA = iso(monday())
+const sem = () => {const w = iso(monday()); if (w !== semA) {off -= Math.round((new Date(w) - new Date(semA)) / 6048e5); semA = w}}
+const dateOf = i => {sem(); return shift(monday(off), i)}, key = i => iso(dateOf(i))
+const log = k => logs[k] || {sets: {}, cardio: {sec: 0, start: 0}}, mut = k => logs[k] || (logs[k] = log(k))
+// La séance d'un jour précis : un jour passé garde son programme d'alors, et un changement « juste pour aujourd'hui » (p.o) ne touche pas au programme
+const now0 = () => iso(new Date()), dow = k => (new Date(k + 'T12:00').getDay() + 6) % 7, copy = o => JSON.parse(JSON.stringify(o)), full = l => doneSets(l).length > 0 || l.cardio.sec > 0 || l.cardio.start > 0
+const dayK = k => {const p = logs[k]?.p; return p && (p.o || k < now0()) ? p : plan.days[dow(k)]}, dayAt = i => dayK(key(i)), own = k => dayK(k) !== plan.days[dow(k)]
+// Horloge : on ne fait que la séance du jour. Après minuit, on ne finit que la séance en train de se faire : dernière série cochée il y a moins de 30 min (last), ou chrono lancé
+const free = k => !!sb || k === now0() || !!run && key(run.D) === k || new Date().getHours() < 3 && k === iso(shift(new Date(), -1)) && (log(k).cardio.start > 0 || Date.now() - (log(k).last || 0) < 18e5), past = k => k < now0() && !free(k)
+const dayT = k => new Date(k + 'T12:00').toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long'})
+const lockCard = k => free(k) ? '' : `<p class="lk">${ic('lock')}<span>${past(k) ? 'Jour passé : tu peux regarder, mais plus rien cocher.' : `À venir : tu pourras la faire ${dayT(k)}.`}</span></p>`
+// Semaines visibles : de la première séance notée jusqu'à la semaine prochaine
+const minOff = () => {const f = Object.keys(logs).filter(k => full(logs[k])).sort()[0], m = f && shift(new Date(f + 'T12:00'), -dow(f)); return m ? Math.min(0, Math.round((m - monday()) / 6048e5)) : 0}
+const clockT = () => {const t = new Date(), s = t.toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long'}); return s[0].toUpperCase() + s.slice(1) + ', ' + t.toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'})}
+const secs = c => c.sec + (c.start ? Math.min(10800, (Date.now() - c.start) / 1000) : 0)
+// Calories : ce qui est brûlé reste acquis (kc), le réglage actuel ne compte que pour la suite
+const kcalOf = (c, C) => (c.kc ?? kpm(C) * c.sec / 60) + kpm(C) * (secs(c) - c.sec) / 60
+const bank = (c, C) => {c.kc = kcalOf(c, C); c.sec = secs(c); if (c.start) c.start = Date.now()}
+// Un seul chrono à la fois ; un chrono oublié s'arrête à la durée prévue
+const halt = k => {const c = logs[k].cardio, C = dayK(k).c, s = Math.max(c.sec, Math.min(secs(c), C.m * 60)); c.kc = (c.kc ?? kpm(C) * c.sec / 60) + kpm(C) * (s - c.sec) / 60; c.sec = Math.round(s); c.start = 0; save(k)}
+const tidy = keep => {const on = Object.keys(logs).filter(k => logs[k].cardio.start).sort((a, b) => logs[b].cardio.start - logs[a].cardio.start); keep = keep || on[0]; for (const k of on) if (k !== keep) halt(k); return keep}
+const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0')
+const hm = m => m >= 60 ? Math.floor(m / 60) + ' h ' + String(Math.round(m % 60)).padStart(2, '0') : Math.round(m) + ' min'
+const num = t => String(t).trim() ? +String(t).replace(',', '.') : NaN
+const fr = (n, d = 0) => n.toLocaleString('fr-FR', {maximumFractionDigits: d})
+
+const blank = t => ({sets: {}, cardio: {sec: 0, start: 0}, at: t, wipe: t})
+// Sauvegarde : une écriture à la fois par document
+const dirty = new Set(); let busy = false, tm
+const save = k => {
+ const t = Date.now(); if (k === 'plan') plan.at = t; else {const l = logs[k]; l.at = t; if (!l.p || !l.p.o && k >= now0()) l.p = copy(plan.days[dow(k)])}
+ put('mu-plan', plan); put('mu-logs', logs); if (sb) return; dirty.add(k); clearTimeout(tm); tm = setTimeout(flush, 700)}
+const saveDay = k => save(own(k) ? k : 'plan')
+// Fige le programme des jours déjà faits qui n'en ont pas encore
+const freeze = () => {let n = 0; const t = now0(); for (const k in logs) {const l = logs[k]; if (k < t && !l.p && full(l)) {l.p = copy(plan.days[dow(k)]); l.cardio.kc ??= kpm(l.p.c) * l.cardio.sec / 60; dirty.add(k); n++}} if (n) put('mu-logs', logs)}
+const says = t => {sync = t; if ($('sync')) $('sync').textContent = t}
+async function flush() {
+ if (busy || !ready || sb) return; busy = true
+ while (dirty.size && !sb) {
+  const k = [...dirty][0]; dirty.delete(k)
+  try {await col.doc(k).set(JSON.parse(JSON.stringify(k === 'plan' ? plan : logs[k]))); says('Tes données sont enregistrées sur ton compte.')}
+  catch {dirty.add(k); says('Pas de réseau : gardé sur cet appareil, nouvel essai bientôt.'); clearTimeout(tm); tm = setTimeout(flush, 15000); break}}
+ busy = false}
+// Prend les données du compte : tout au premier passage, ensuite seulement ce qu'un autre appareil a changé
+function take(docs, first) {
+ let ch = false; const P = docs.find(s => s.id === 'plan')?.data()
+ if (P && (first ? plan.nw || P.at >= plan.at : P.at > plan.at)) {plan = copy(P); ch = true} else if (first && plan.at) dirty.add('plan')
+ if (mig(plan)) {plan.at = Date.now(); dirty.add('plan')} fix()
+ const W = plan.wipe || 0; for (const k in logs) if (logs[k].at < W) {logs[k] = blank(W); ch = true}
+ for (const s of docs) {
+  const k = s.id; if (k === 'plan') continue
+  const r = copy(s.data()), l = logs[k]
+  if (r.at < Math.max(W, l?.wipe || 0)) {if (first) {if (!l) logs[k] = blank(W); dirty.add(k)} continue}
+  if (!l || r.at > l.at || first && r.at === l.at) {if (l?.p && !r.p) r.p = l.p; logs[k] = r; ch = true}
+  else if (first) {for (const x in r.sets) if (!l.sets[x]) l.sets[x] = r.sets[x]; if (!l.cardio.start && r.cardio.sec > l.cardio.sec) {l.cardio.sec = r.cardio.sec; l.cardio.kc = r.cardio.kc} dirty.add(k)}}
+ return ch}
+async function connect() {
+ const c = window.claude; if (!c?.use) return
+ const [db, user] = await Promise.all([c.use('db'), c.use('user')]); if (!db || !user) return
+ const id = await user.id(); if (!id) return
+ const cl = db.collection('data/users/' + id)
+ const [p, q] = await Promise.all([cl.doc('plan').get(), cl.orderBy('at', 'desc').limit(400).get()])
+ if (p.metadata?.fromCache || q.metadata?.fromCache) throw 0
+ take([...(p.exists ? [p] : []), ...q.docs.filter(s => s.id !== 'plan')], true)
+ const seen = new Set(q.docs.map(s => s.id)); if (q.docs.length < 400) for (const k in logs) if (!seen.has(k)) dirty.add(k)
+ delete plan.nw; freeze(); cardK = tidy() || cardK; put('mu-plan', plan); put('mu-logs', logs); col = cl; ready = true; sync = 'Tes données sont enregistrées sur ton compte.'; fresh(true); flush(); forgot()
+ // En direct : le téléphone et l'ordinateur restent d'accord
+ try {cl.orderBy('at', 'desc').limit(60).onSnapshot(s => {if (sb) {if (!s.metadata?.fromCache) sb.miss = s.docs; return} if (!s.metadata?.fromCache && take(s.docs)) {put('mu-plan', plan); put('mu-logs', logs); fresh()}}, e => console.warn('Synchro en direct coupée', e?.code))} catch (e) {console.warn('Synchro en direct absente', e)}}
+// Redessine sans gêner une saisie, une série ou une fenêtre ouverte
+const fresh = all => {lvl = null; lv(); if (run && exOf()?.id !== run.id) quit(); if (all || !run && !cd && !document.querySelector('dialog[open]') && !/INPUT|SELECT/.test(document.activeElement?.tagName || '')) draw()}
+const link = () => connect().then(introSync).catch(() => {setTimeout(link, 20000)}).then(() => window.muCharge?.('compte'))
+
+// Calculs
+const setsOf = (l, x) => (l.sets[x.id] || []).slice(0, x.s).filter(s => s?.d).length
+const last = (id, i, k) => {for (const d of Object.keys(logs).filter(d => d < k).sort().reverse()) {const s = logs[d].sets?.[id], v = s && (s[i] || s[s.length - 1]); if (v && v.d && v.k) return v} return null}
+const pctD = (d, l) => {if (!act(d)) return 0; const z = noC(d, l); let t = z ? 0 : 1, n = z ? 0 : Math.min(1, secs(l.cardio) / (d.c.m * 60)); d.x.forEach(x => {t += x.s; n += setsOf(l, x)}); return n / t}
+const pct = i => pctD(dayAt(i), log(key(i)))
+const doneSets = l => Object.values(l.sets).flat().filter(s => s?.d)
+const isDone = l => doneSets(l).length > 0 || secs(l.cardio) >= 600
+const restOf = id => {for (const d of plan.days) for (const x of d.x) if (x.id === id) return x.t; return LIB.find(l => l[0] === id)?.[6] ?? 75}
+const minsOf = l => Object.entries(l.sets).reduce((a, [id, s]) => a + s.filter(z => z?.d).length * (40 + restOf(id)) / 60, 0) + secs(l.cardio) / 60
+// Exercice tenu (gainage) : ses « reps » sont des secondes, elles ne comptent pas dans le poids soulevé
+const TR = {}, tenu = (id, l) => {const x = l?.p?.x?.find(z => z.id === id) || plan.days.flatMap(d => d.x).find(z => z.id === id), r = String(x ? x.r : LIB.find(z => z[0] === id)?.[5] ?? ''); return TR[r] ??= goal(r).t}
+const perf = (id, k, s) => `${s.k} kg` + (tenu(id, logs[k]) ? `, ${s.r} s` : ` × ${s.r}`)
+const volOf = l => Object.entries(l.sets).reduce((a, [id, S]) => S.some(s => s?.d && num(s.k) > 0) && !tenu(id, l) ? a + S.reduce((b, s) => b + (s?.d && num(s.k) * num(s.r) || 0), 0) : a, 0)
+const maxOf = (l, id) => Math.max(0, ...(l.sets[id] || []).filter(s => s?.d).map(s => num(s.k) || 0))
+const range = (a, b) => Object.keys(logs).filter(k => k >= a && k <= b).map(k => logs[k])
+const sum = (l, f) => l.reduce((a, x) => a + f(x), 0)
+// Records : poids et reps combinés (formule d'Epley)
+const e1 = (s, t) => s?.d && num(s.k) > 0 && num(s.r) > 0 ? num(s.k) * (1 + (t ? Math.min(600, num(s.r)) / 600 : Math.min(20, num(s.r)) / 30)) : 0
+const recs = () => {const B = {}; let n = 0; for (const k of Object.keys(logs).sort()) for (const id in logs[k].sets) {const T = tenu(id, logs[k]); let t = null; for (const s of logs[k].sets[id]) if (e1(s, T) > (t ? e1(t, T) : 0)) t = s; if (t && (!B[id] || e1(t, T) > e1(B[id].s, T) * 1.001)) {if (B[id]) n++; B[id] = {s: t, k}}} return {B, n}}
+const isRec = (id, k, j) => {const T = tenu(id, logs[k]), S = logs[k]?.sets[id] || [], e = e1(S[j], T), o = Math.max(0, ...Object.keys(logs).filter(q => q < k).flatMap(q => (logs[q].sets[id] || []).map(s => e1(s, T)))); return e > 0 && o > 0 && e > o * 1.001 && S.every((s, i) => i === j || e1(s, T) < e)}
+const xp = () => sum(Object.values(logs), l => doneSets(l).length * 10 + Math.floor(l.cardio.sec / 60) * 3) + recs().n * 50, level = () => Math.floor(xp() / 500) + 1
+// Ce que les niveaux débloquent pour l'avatar : [niveau, accessoire, nom]
+const GIFT = [[1, 'band', 'Bandeau', 2], [1, 'shades', 'Lunettes', 8], [1, 'studs', 'Boucles', 30], [1, 'chain', 'Chaîne', 4], [6, 'tank', 'Débardeur'], [12, 'crown', 'Couronne'],
+ [16, 'watch', 'Montre en or'], [20, 'gloves', 'Gants de force'], [25, 'belt', 'Ceinture de force'], [36, 'cape', 'Cape de héros'], [43, 'pads', 'Épaulières en or'], [51, 'aura', 'Aura d\'énergie'], [62, 'wings', 'Ailes de champion'], [75, 'halo', 'Auréole de légende']]
+// Un seul accessoire à la fois dans le dos : le dernier gagné, sauf si l'utilisateur en choisit un autre
+const BACK = ['cape', 'wings']
+const worn = n => {const a = plan.look.acc || {}, l = GIFT.filter(g => n >= g[0] && a[g[1]] !== 0 && (a[g[1]] || n >= (g[3] || g[0]))).map(g => g[1]), b = l.filter(g => BACK.includes(g)).pop(); return l.filter(g => !BACK.includes(g) || g === b)}
+let lvl = null, up = ''
+function lv() {
+ const n = level(); if (n === lvl) return
+ if (lvl !== null && n > lvl) {const g = GIFT.filter(x => x[0] > lvl && x[0] <= n).map(x => x[2].toLowerCase()); up = `Niveau ${n} !${g.length ? ` Débloqué : ${g.join(', ')}.` : ''}`}
+ lvl = n; paint()}
+// Objectif : « 8-10 », « 12 », « 45 s » ou « 1 min »
+const goal = r => {const u = /\d\s*(min|mn)\b/i.test(r) ? 60 : 1, m = (String(r).match(/\d+/g) || [10]).map(n => Math.max(1, +n) * u), b = m[1] ?? m[0]; return {lo: Math.min(m[0], b), hi: Math.max(m[0], b), t: u > 1 || /\d\s*(s|sec|secondes?)\b/i.test(r)}}
+const kgT = n => String(Math.round(n * 100) / 100).replace('.', ',')
+// Coach : compare la dernière séance à l'objectif, puis propose de monter, garder ou baisser. d = changement de poids
+function coach(x, k) {
+ const g = goal(x.r), S = Object.keys(logs).filter(q => q < k && (logs[q].sets[x.id] || []).some(s => s?.d)).sort().slice(-2).reverse().map(q => logs[q].sets[x.id].filter(s => s?.d)), a = S[0], bw = ['push', 'kpush', 'dips', 'pull', 'leg', 'crunch', 'air', 'wlunge', 'bridge', 'heel', 'sup'].includes(info(x)?.[0])
+ if (!a) return {d: 0, act: g.t ? 'Tiens proprement et note ton temps' : bw ? 'Fais-le proprement et note tes reps' : plan.st?.[x.id] ? `Commence à ${kgT(plan.st[x.id])} kg et garde 2 reps de marge` : 'Prends un poids qui te laisse 2 reps de marge', why: 'C\'est ta première fois ici.'}
+ const ok = s => s.q && num(s.r) > 0, N = a.filter(ok); if (!N.length) return {d: 0, act: 'Note tes reps après chaque série', why: 'Avec ça, je te dirai quand monter.'}
+ const ks = a.map(s => num(s.k) || 0), top = Math.max(...ks), flat = ks.every(v => v === top), i = inc(x), u = g.t ? ' s' : ' reps'
+ const bad = z => {const n = (z || []).filter(ok); return n.length > 0 && n.filter(s => num(s.r) < g.lo).length * 2 > n.length}
+ if (a.length >= x.s && N.length === a.length && N.every(s => num(s.r) >= g.hi)) {
+  if (!top) return {d: 0, act: g.t ? `Vise ${g.hi + 5} s à chaque série` : `Vise ${g.hi + 1} ou ${g.hi + 2} reps, ou ajoute du poids`, why: `Tu as fait ${g.hi}${u} partout.`}
+  return {d: i, act: flat ? `Monte à ${kgT(top + i)} kg` : `Ajoute ${kgT(i)} kg à chaque série`, why: flat ? `Tu as fait toutes tes${u === ' s' ? ' séries' : ' reps'} à ${kgT(top)} kg.` : 'Tu as fait toutes tes reps la dernière fois.'}}
+ if (bad(a)) {
+  if (top && bad(S[1])) {const d = Math.max(i, Math.round(top * .1 / i) * i); if (top - d > 0) return {d: -d, act: flat ? `Descends à ${kgT(top - d)} kg` : `Enlève ${kgT(d)} kg à chaque série`, why: 'Deux séances trop lourdes de suite : repars propre.'}}
+  return {d: 0, act: `${flat && top ? `Garde ${kgT(top)} kg, vise` : 'Vise'} ${g.lo}${u} partout`, why: 'Tu étais un peu juste la dernière fois.'}}
+ return {d: 0, act: `${flat && top ? `Garde ${kgT(top)} kg, vise` : 'Vise'} ${g.hi}${u} partout`, why: top ? 'Quand tu les fais toutes, on monte.' : 'Ensuite, on passe plus dur.'}}
+// Poids à mettre : celui déjà noté aujourd'hui, sinon le dernier corrigé par le coach
+const kgOf = (x, j, k) => {const s = log(k).sets[x.id] || []; if (s[j]?.k) return s[j].k; for (let i = j - 1; i >= 0; i--) if (s[i]?.d && s[i].k) return s[i].k; const n = num(last(x.id, j, k)?.k); return n > 0 ? kgT(Math.max(0, n + coach(x, k).d)) : plan.st?.[x.id] ? kgT(plan.st[x.id]) : ''}
+// Séries légères avant un gros exercice. Elles ne vont jamais dans logs : ni séries, ni XP, ni records, ni coach.
+// Seul le nombre déjà fait aujourd'hui est gardé, sur cet appareil (mu-warm)
+const BIG = 'bench incl dbb chest close squat press rdl hip lat row ohp sohp'.split(' '), BAR = 'bench close squat rdl hip row ohp'.split(' ')
+const isBig = x => BIG.includes(info(x)?.[0]) && !goal(x.r).t
+const warmed = k => {const w = get('mu-warm', null); return w?.k === k && w.n || {}}, setWarm = (k, id, n) => put('mu-warm', {k, n: {...warmed(k), [id]: n}})
+function warm(x, k) {
+ const l = log(k); if (k < now0() || !isBig(x) || (l.sets[x.id] || []).some(s => s?.d)) return []
+ // Muscles déjà chauds : rien si la même famille est faite, une seule série après un autre gros exercice
+ const hot = dayK(k).x.filter(z => z.id !== x.id && isBig(z) && setsOf(l, z)), f = info(x); if (hot.some(z => info(z)[9] === f[9])) return []
+ const P = hot.length ? [[.6, 6]] : [[.5, 10], [.7, 5]], W = num(kgOf(x, 0, k)), i = inc(x), lo = BAR.includes(f[0]) && W > 20 ? 20 : 0, soft = j => j ? 'Un peu plus lourd' : 'Très léger'
+ if (!(W > 0)) return P.map((p, j) => ({r: p[1], t: soft(j)}))
+ const o = []; for (const [p, r] of P) {const kg = Math.max(lo, Math.floor(W * p / i + 1e-9) * i); if (kg > (o.length ? o[o.length - 1].kg : 0) && kg < W * .9) o.push({r, kg})}
+ return o.length ? o : [{r: P[0][1], t: soft(0)}]}
+const warmLeft = (x, k) => warm(x, k).slice(warmed(k)[x.id] || 0), warmKg = w => w.kg ? kgT(w.kg) + ' kg' : w.t
+const warmTxt = W => W.map((w, j) => {const t = `${warmKg(w)} × ${w.r}`; return j ? 'puis ' + t[0].toLowerCase() + t.slice(1) : t}).join(', ')
+const todo = (x, k) => {const s = log(k).sets[x.id] || []; return Array.from({length: x.s}, (_, i) => i).filter(i => !s[i]?.d)}
+// Boutons de reps autour de l'objectif : une seule touche pour noter ce qui a vraiment été fait
+const chips = (x, j, s) => {const g = goal(x.r), n = g.t ? 5 : 1, a = Math.max(n, g.lo - 4 * n), N = Math.ceil(Math.max(10, (g.hi - a) / n + 2) / 5) * 5; return `<div class="rp" role="group" aria-label="${g.t ? 'Secondes tenues' : 'Reps faites'}, série ${j + 1}">${Array.from({length: N}, (_, i) => a + i * n).map(v => `<button id="r-${v}" data-r="${v}" data-j="${j}"${v >= g.lo && v <= g.hi ? ' class="hit"' : ''} aria-pressed="${!!s.q && num(s.r) === v}">${v}${g.t ? ' s' : ''}</button>`).join('')}</div>`}
+const howMany = x => goal(x.r).t ? 'Combien de secondes ?' : 'Combien de reps ?'
+// Programme conseillé : pecs, triceps, dos et jambes deux fois par semaine. Les réglages et les exercices ajoutés à la main restent
+const BEST = {0: 'bench incl dips rope seat', 1: 'squat press rdl lcurl calf', 3: 'lat row face curl hammer lunge', 4: 'ohp close side rear plank leg'}
+const bestOf = i => {const x = plan.days[i].x; return [...pick(BEST[i]).map(n => x.find(z => z.id === n.id) || n), ...x.filter(z => !LIB.some(l => l[0] === z.id))]}
+const isBest = () => !!plan.ob || Object.keys(BEST).every(i => bestOf(i).map(x => x.id).sort().join() === plan.days[i].x.map(x => x.id).sort().join())
+const estMin = d => d.x.reduce((a, x) => a + x.s * (40 + x.t) / 60, 0) + (act(d) ? 5 : 0) + (noC(d) ? 0 : d.c.m)
+// Musculation : environ 5 MET
+const estKcal = d => {const m = noC(d) ? 0 : d.c.m; return (estMin(d) - m) * 5 * 3.5 * plan.kg / 200 + kpm(d.c) * m}
+const chg = (a, b) => b ? Math.round((a - b) / b * 100) : null, sg = n => (n > 0 ? '+' : '') + n
+
+// Icônes et silhouettes
+const I = {up: '<path d="M5 15l7-7 7 7"/>', down: '<path d="M5 9l7 7 7-7"/>', grip: '<path d="M4 8h16M4 12h16M4 16h16"/>', home: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>', bell: '<path d="M6 7v10M18 7v10M3 9.5v5M21 9.5v5M6 12h12"/>', chart: '<path d="M5 20v-6M12 20V9M19 20V4"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>', next: '<path d="M9 5l7 7-7 7"/>', back: '<path d="M15 5l-7 7 7 7"/>', stop: '<path d="M7 7h10v10H7z" fill="currentColor"/>', note: '<path d="M9 18V5l10-2v13"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>', play: '<path d="M8 5l11 7-11 7z" fill="currentColor"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', fire: '<path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 3 4 1-2 2-4 1-8z"/>', on: '<path d="M4 9v6h4l5 4V5L8 9zM17 9c1.500 2 1.500 4 0 6M19.500 6.500c3 3.500 3 7.500 0 11"/>', off: '<path d="M4 9v6h4l5 4V5L8 9zM17 10l4 4M21 10l-4 4"/>', plus: '<path d="M12 5v14M5 12h14"/>', check: '<path d="M4 13l5 5L20 6"/>', aim: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>', cal: '<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4"/>', scale: '<path d="M4 5h16v15H4zM8 9c2-2 6-2 8 0l-2 3h-4z"/>', run: '<circle cx="15" cy="4.500" r="1.500"/><path d="M7 9l4-2 3 3 4 1M12 8l-2 6 4 2v5M10 14l-2 3H4"/>', pen: '<path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/>', body: '<circle cx="12" cy="5" r="2"/><path d="M12 8v7M7 10h10M12 15l-3 6M12 15l3 6"/>', swap: '<path d="M4 8h15l-3-3M20 16H5l3 3"/>', pause: '<path d="M8 5v14M16 5v14"/>', zero: '<path d="M5 12a7 7 0 1 0 2-5M5 4v4h4"/>', moon: '<path d="M20 14A8 8 0 1 1 10 4a6.500 6.500 0 0 0 10 10z"/>'}
+const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`
+
+// Écrans
+const route = () => {const [r, a, b] = (location.hash.slice(1) || 'accueil').split('-'), D = +a, d = plan.days[D] && dayAt(D); return ['seance', 'exo', 'chauf'].includes(r) && d ? {r, D, b: Math.min(+b || 0, d.x.length)} : ['accueil', 'entrainements', 'bibliotheque', 'progres', 'profil', 'coach', 'dev', 'sons', 'perso', 'infos', 'reglages'].includes(r) ? {r} : {r: 'accueil'}}
+const go = h => {if (location.hash.slice(1) === h) draw(); else location.hash = h}
+const bar = p => `<div class="bar"><span style="width:${Math.min(100, Math.max(0, p))}%"></span></div>`
+// Titres en grand : la taille s'adapte à la longueur du nom
+const fitT = (t, max = 66, w = 335) => `style="font-size:${Math.round(Math.max(38, Math.min(max, w / (String(t).length * .385))))}px"`, big = (t, max) => `<h1 class="t" ${fitT(t, max)}>${esc(t)}</h1>`
+const ZOOM = {th: 1.3, demo: 1.2, full: 1.5}
+const canvas = (k, cls, n, once) => k ? `<canvas class="${cls}" data-demo="${k}" data-z="${ZOOM[cls] || 1}"${once ? ' data-once="1" data-u="0.8"' : ''} role="img" aria-label="Démonstration : ${esc(n)}"></canvas>` : `<span class="${cls} none">${ic('bell')}</span>`
+// Une ligne de liste : nom en grand, une info, le personnage à droite. k = 0 : pas d'image
+const line = (at, name, sub, k, cls = '', over = '') => `<button class="ex ${cls}" ${at}><span>${over ? `<small>${over}</small>` : ''}<b class="t">${esc(name)}</b><small>${sub}</small></span>${k === 0 ? '' : canvas(k, 'th', name, !cls.includes('now'))}</button>`
+const dock = h => `<div class="dock">${h}</div>`, floor = '<div class="floor"></div>'
+const week = () => `<div class="wk">${J.map((j, i) => {const d = dayAt(i), p = pct(i); return `<button data-go="seance-${i}" class="${i === today() ? 'now' : ''}${p > .999 ? ' d' : p > 0 ? ' h' : ''}${act(d) ? '' : ' z'}" aria-label="${j}, ${esc(d.f)}${p > .999 ? ', fait' : ''}">${j[0]}<b>${dateOf(i).getDate()}</b></button>`}).join('')}</div>`
+const GHOST = {Pectoraux: 'PECS', Dos: 'DOS', Jambes: 'JAMBES', Épaules: 'ÉPAULES', Triceps: 'TRICEPS', Biceps: 'BICEPS', Abdos: 'ABDOS'}
+const ghost = d => {const w = !act(d) ? 'REPOS' : d.x.length ? /^Corps entier/.test(d.f) ? 'CORPS' : /^Haut/.test(d.f) ? 'HAUT' : GHOST[muscle(d.x[0].n)] || 'GO' : d.c.k === 'run' ? 'COURSE' : 'MARCHE'; return `<b class="t ghost" aria-hidden="true" style="font-size:${Math.min(250, Math.round(345 / (w.length * .46)))}px">${w}</b>`}
+const lenOf = d => d.x.length ? `${d.x.length} exercice${d.x.length > 1 ? 's' : ''}, ${Math.round(estMin(d))} min` : `${d.c.m} min`
+const picOf = d => d.x.length ? find(d.x[0].n) : act(d) ? d.c.k : 0
+const nextOf = i => {const d = dayAt(i), l = log(key(i)), n = d.x.findIndex(x => setsOf(l, x) < x.s); return `exo-${i}-${n < 0 ? d.x.length - noC(d, l) : n}`}
+const advice = (why, act, more, to) => to ? `<button class="coach${more ? ' more' : ''}" data-go="${to}"><b>Coach</b> ${act}</button>` : `<p class="coach${more ? ' more' : ''}"><b>Coach</b> ${why} ${act}</p>`
+// Échauffement de début de séance, avant le premier exercice. Comme les séries légères, il ne va jamais dans logs.
+// mu-warm garde sous « _ » le nombre de mouvements faits : 99 = fini, 98 = passé
+const preN = k => warmed(k)._ || 0, cold1 = k => free(k) && act(dayK(k)) && !full(log(k)) && preN(k) < 98, startOf = i => cold1(key(i)) ? 'chauf-' + i : nextOf(i), preMin = L => Math.max(1, Math.round(sum(L, m => m[2] + 5) / 60))
+function preGo() {
+ const D = route().D, k = key(D), L = moves(dayK(k)); if (!free(k)) return; wake(); up = ''; late = false; restEnd = 0; restTick()
+ run = {pre: 1, D, b: -1, L, i: preN(k) < L.length ? preN(k) : 0}; $('app').inert = $('nav').inert = true; preStep()}
+function preStep() {Object.assign(run, {p: 'prep', end: Date.now() + 5000, hold: 0, half: 0, at: Date.now()}); showPre(); $('pn2').focus({preventScroll: true}); tune(); coachSay(run.L[run.i][1] + '. ' + run.L[run.i][3])}
+function showPre() {
+ const m = run.L[run.i], nx = run.L[run.i + 1], el = $('run'); el.hidden = false; el.className = 'pre'
+ el.innerHTML = `<div><b class="t ghost" aria-hidden="true">${run.i + 1}</b>${canvas(m[0], 'full', m[1])}<div class="floor"></div><div class="row top"><b>Échauffement, ${run.i + 1} sur ${run.L.length}</b><button data-a="quit">Arrêter</button></div><div class="btm"><p class="say">${m[3]}</p><div class="row rep"><div style="flex:1"><b class="t" ${fitT(m[1], 60, 215)}>${m[1]}</b><small id="ps" role="status"></small></div><b class="t" id="rw" role="timer"></b></div><div class="two"><button data-a="preHold" id="ph"></button><button class="go" data-a="preNext" id="pn2">${nx ? 'Suivant' : 'Terminer'}</button></div></div></div>`; preTick()}
+function preTick() {
+ const m = run.L[run.i], left = run.hold || run.end - Date.now()
+ if (left <= 0) {if (run.p === 'prep') {run.p = 'move'; run.end = Date.now() + m[2] * 1000; son('on'); return preTick()} beep(); return preDone()}
+ if (m[4] && run.p === 'move' && !run.half && left <= m[2] * 500) {run.half = 1; son('bip'); coachSay(m[4])}
+ $('rw').textContent = mmss(Math.ceil(left / 1000)); $('ps').textContent = run.hold ? 'En pause' : run.p === 'prep' ? 'Prépare-toi' : run.half ? m[4] : 'C\'est parti'; $('ph').textContent = run.hold ? 'Reprendre' : 'Pause'}
+function preDone() {
+ const D = run.D, k = key(D); if (++run.i < run.L.length) {setWarm(k, '_', run.i); return preStep()}
+ setWarm(k, '_', 99); up = ''; quit(); go(nextOf(D)); son('win'); say('Échauffement fini, tu es prêt', null)}
+// Conseil du jour sur l'accueil : le poids à monter d'abord, sinon le prochain exercice à faire
+function coachDay(i) {
+ const k = key(i), d = dayK(k), l = log(k), C = d.c, s = secs(l.cardio), left = noC(d, l) ? 0 : Math.ceil(C.m - s / 60), low = t => t[0].toLowerCase() + t.slice(1), n = dayK(iso(shift(new Date(), 1))), then = act(n) ? `Demain : ${esc(low(n.f))}` : 'Demain : repos'
+ if (!act(d)) return advice('Jour de repos : bois et dors bien.', then)
+ const L = d.x.map((x, b) => ({x, b, n: setsOf(l, x)})).filter(z => z.n < z.x.s), to = b => `exo-${i}-${b}`
+ if (L.length) {
+  const up = L.find(z => !z.n && coach(z.x, k).d > 0), z = up || L[0], c = coach(z.x, k)
+  return advice(c.why, `${esc(z.x.n)} : ${low(c.act)}`, !!up, to(z.b))}
+ if (left > 0) return advice(d.x.length ? 'Musculation finie, bravo.' : s ? 'Tu y es presque.' : C.k === 'run' ? 'Une allure où tu peux encore parler.' : `Pente ${C.g} %, ${fr(C.v, 1)} km/h.`, `${s ? 'Encore ' : ''}${left} min de ${esc(low(C.n))}`, false, to(d.x.length))
+ const m = d.x.map(x => ({x, c: coach(x, k + '~')})).find(z => z.c.d > 0)
+ return m ? advice('Séance finie, bravo. La prochaine fois :', `${esc(m.x.n)} : ${low(m.c.act)}`, true) : advice('Séance finie, bravo. Mange et dors bien.', then)}
+// Une séance ratée ou pas finie des 6 derniers jours se rattrape (seulement les séries qui restent) ; une séance à venir ne s'avance pas
+const late7 = k => past(k) && k >= iso(shift(new Date(), -6)) && act(dayK(k)) && (!noC(dayK(k), log(k)) && secs(log(k).cardio) < dayK(k).c.m * 60 || dayK(k).x.some(x => setsOf(log(k), x) < x.s))
+// Chiffres de la semaine en cours
+const wkF = () => {const w = range(iso(monday()), iso(shift(monday(), 6))), g = chg(sum(w, volOf), sum(range(iso(monday(-1)), iso(shift(new Date(), -7))), volOf)), n = w.filter(isDone).length; const go7 = J.filter((_, i) => act(dayK(iso(shift(monday(), i))))).length; return `<div class="tiles"><div><b>${n}${go7 ? ' / ' + go7 : ''}</b><small>séances cette semaine</small></div><div><b>${hm(sum(w, minsOf))}</b><small>d'entraînement environ</small></div><div><b>${g === null ? '–' : sg(g) + ' %'}</b><small>poids soulevé / sem. passée</small></div></div>`}
+const V = {
+accueil() {
+ sem(); off = 0; const i = today(), d = dayAt(i), ok = pct(i) > .999
+ return `<div class="hero">${ghost(d)}<canvas data-hero="bust" role="img" aria-label="Ton avatar 3D, touche-le ou fais-le tourner"></canvas>${floor}
+<div class="row top"><div><h3>Salut${plan.name ? ' ' + esc(plan.name) : ''}</h3><small id="clk">${clockT()}</small></div><span style="flex:1"></span><button class="pill" data-go="profil">Niveau ${level()}</button><button class="ic" data-a="sound" aria-label="${prefs.sound ? 'Couper' : 'Mettre'} le son">${ic(prefs.sound ? 'on' : 'off')}</button></div>${week()}
+<div class="end">${big(d.f)}${act(d) ? `<p>${lenOf(d)}</p>` : ''}${coachDay(i)}${act(d) ? `<button class="go" data-go="${ok ? 'progres' : startOf(i)}">${ic(ok ? 'check' : 'play')}${ok ? 'Séance terminée, bravo' : pct(i) ? 'Reprendre' : 'Commencer'}</button>` : `<button class="go" data-go="entrainements">Voir ma semaine</button>`}</div></div>
+${coHome()}${plan.pr || isBest() ? '' : `<button class="item" data-a="prog"><span><b>Un meilleur programme est prêt</b><small>Pecs, triceps, dos et jambes 2 fois par semaine</small></span>${ic('next')}</button>`}`},
+entrainements() {
+ const o = {day: 'numeric', month: 'short'}
+ return `${big('Programme')}<div class="tabs"><button aria-pressed="true">Ma semaine</button><button data-go="bibliotheque" aria-pressed="false">Tous les exercices</button></div>
+<div class="row soft" style="margin-bottom:8px"><button class="ic" data-a="prev"${off <= minOff() ? ' disabled' : ''} aria-label="Semaine précédente">${ic('back')}</button><span>${dateOf(0).toLocaleDateString('fr-FR', o)} au ${dateOf(6).toLocaleDateString('fr-FR', o)}</span><button class="ic" data-a="next"${off > 0 ? ' disabled' : ''} aria-label="Semaine suivante">${ic('next')}</button></div>
+<div class="list">${J.map((j, i) => {const d = dayAt(i), k = key(i), p = pct(i); return line(`data-go="seance-${i}"`, d.f, p > .999 ? 'Séance finie' : p > 0 ? 'Commencée' : act(d) ? lenOf(d) : 'Bois et dors bien', picOf(d), k === now0() ? 'now' : k < now0() ? 'ok' : '', `${j} ${dateOf(i).getDate()}`)}).join('')}</div>
+<div class="acts"><button data-a="make">Créer un entraînement</button><button data-a="redo">Refaire mon programme</button>${isBest() ? '' : '<button data-a="prog">Programme conseillé</button>'}</div>${coItem()}`},
+bibliotheque() {
+ return `${big('Programme')}<div class="tabs"><button data-go="entrainements" aria-pressed="false">Ma semaine</button><button aria-pressed="true">Tous les exercices</button></div><input id="q" type="search" value="${esc(libq)}" aria-label="Chercher un exercice ou un muscle" placeholder="Chercher : biceps, squat…" style="margin:0 0 8px"><div id="lib">${lib()}</div>`},
+seance({D}) {
+ const k = key(D), d = dayK(k), l = log(k), s = secs(l.cardio), t = now0(), F = free(k), M = moves(d), cur = F && !cold1(k) ? +nextOf(D).split('-')[2] : -1, W = preN(k)
+ return `<div class="row bk"><button class="ic" data-go="entrainements" aria-label="Retour">${ic('back')}</button><span class="soft">${J[D]} ${dateOf(D).getDate()}</span></div>${big(d.f)}
+${act(d) ? `<p class="soft" style="margin-top:10px">${Math.round(estMin(d))} min, environ ${Math.round(estKcal(d))} kcal</p>${lockCard(k)}` : '<p class="soft" style="margin-top:12px">Jour de repos. Tes muscles se construisent pendant la récupération.</p>'}
+${l.p?.o && !past(k) ? `<div class="row soft" style="margin-top:12px"><span>Changée juste pour ${k === t ? 'aujourd\'hui' : 'ce jour'}</span><button data-a="back">Remettre</button></div>` : ''}
+${act(d) ? `<div class="list" style="margin-top:20px">${past(k) ? '' : line(`data-go="chauf-${D}"`, 'Échauffement', W === 99 ? 'Fait' : `${M.length} mouvements, ${preMin(M)} min`, M[1][0], cold1(k) ? 'now' : W >= 98 || full(l) ? 'ok' : '')}${d.x.map((x, i) => {const n = setsOf(l, x), c = n < x.s && !past(k) ? coach(x, k) : null; return line(`data-go="exo-${D}-${i}"`, x.n, n >= x.s ? `Fait, ${n} série${n > 1 ? 's' : ''}` : (n ? `Série ${n + 1} sur ${x.s}` : `${x.s} × ${esc(x.r)}`) + (c?.d > 0 ? `<em>${c.act}</em>` : ''), find(x.n), n >= x.s ? 'ok' : i === cur ? 'now' : '')}).join('')}${noC(d, l) ? '' : line(`data-go="exo-${D}-${d.x.length}"`, d.c.n, s >= d.c.m * 60 ? 'Fait' : s ? `${Math.floor(s / 60)} min sur ${d.c.m}` : `${d.c.m} min, ${fr(d.c.v, 1)} km/h${d.c.g ? `, pente ${d.c.g} %` : ''}`, d.c.k, s >= d.c.m * 60 ? 'ok' : cur === d.x.length ? 'now' : '')}</div>` : ''}
+${act(d) ? ordCard(D, k, d) : ''}<div class="acts">${past(k) ? '' : `<button data-a="add">Ajouter un exercice</button>${d.x.length > 1 ? '<button data-a="ord">Changer l\'ordre</button>' : ''}`}</div>${own(k) || past(k) ? '' : `<label style="margin-top:14px">Échanger avec un autre jour<select id="swap"><option value="">Choisir un jour</option>${J.map((j, i) => i === D ? '' : `<option value="${i}">${j} (${esc(plan.days[i].f)})</option>`).join('')}</select></label>`}
+${late7(k) ? dock('<button class="go" data-a="now">Rattraper aujourd\'hui</button>') : act(d) && F && pct(D) < 1 ? dock(`<button class="go" data-go="${startOf(D)}">${ic('play')}${pct(D) ? 'Reprendre' : 'Commencer'}</button>`) : ''}`},
+chauf({D}) {
+ const k = key(D), d = dayK(k); if (!act(d)) return V.seance({D}); const L = moves(d), n = preN(k), some = n > 0 && n < L.length
+ return `<div class="row bk"><button class="ic" data-go="seance-${D}" aria-label="Retour à la séance">${ic('back')}</button><span class="soft">${preMin(L)} min</span></div>${big('Échauffement')}<p class="soft" style="margin:10px 0 20px">Ça doit te chauffer, pas te fatiguer. Si un mouvement fait mal, passe-le.</p>${lockCard(k)}
+<div class="list">${L.map((m, i) => `<div class="ex${n === 99 || i < n && n < 98 ? ' ok' : ''}"><span><b class="t">${m[1]}</b><small>${m[2]} secondes</small></span>${canvas(m[0], 'th', m[1])}</div>`).join('')}</div>
+${free(k) ? dock(`${n < 98 ? '<button class="txt" data-a="preSkip">Passer, je suis déjà chaud</button><button class="go" data-a="preGo">' + ic('fire') + (some ? 'Reprendre' : 'Commencer') + '</button>' : `<button class="txt" data-a="preGo">Refaire l'échauffement</button><button class="go" data-go="${nextOf(D)}">${ic('play')}Aller à la séance</button>`}`) : ''}`},
+exo({D, b}) {
+ const k = key(D), d = dayK(k), x = d.x[b], l = log(k), T = d.x.length + !noC(d, l), F = free(k), dis = F ? '' : ' disabled'; if (!x && (!act(d) || noC(d, l))) return V.seance({D})
+ const top = (n, e, c) => `<div class="stage">${canvas(c, 'demo', n)}${floor}<div class="row top"><button class="ic" data-go="seance-${D}" aria-label="Retour à la séance">${ic('back')}</button><div class="step"><button class="ic" data-go="exo-${D}-${b - 1}"${b ? '' : ' disabled'} aria-label="Exercice précédent">${ic('back')}</button><span>${b + 1} sur ${T}</span><button class="ic" data-go="exo-${D}-${b + 1}"${b < T - 1 ? '' : ' disabled'} aria-label="Exercice suivant">${ic('next')}</button></div>${past(k) ? '<span class="ic"></span>' : `<button class="ic" data-e="${e}" aria-label="Modifier">${ic('pen')}</button>`}</div></div><div class="under">${big(n, 58)}`
+ const tool = (a, i, t) => `<button ${a}>${ic(i)}${t}</button>`, warmUp = `<button class="txt" data-a="preSkip">Passer l'échauffement</button><button class="go" data-go="chauf-${D}">${ic('fire')}M'échauffer, ${preMin(moves(d))} min</button>`
+ if (!x) {
+  const c = l.cardio, s = secs(c), end = s >= d.c.m * 60, ro = past(k) ? ' disabled' : '', step = (q, t) => `<div class="stp"><label for="q${q}">${t}</label><div><button data-q="${q}" data-n="-1"${ro} aria-label="Baisser : ${t}">−</button><input id="q${q}"${ro} inputmode="decimal" maxlength="5" value="${d.c[q].toFixed(q === 'v' ? 1 : 0)}"><button data-q="${q}" data-n="1"${ro} aria-label="Monter : ${t}">+</button></div></div>`
+  return top(d.c.n, 'c', d.c.k) + lockCard(k) + `<div class="row time"><b class="t" id="ct">${mmss(s)}</b><span>sur ${d.c.m} min</span></div>${bar(s / d.c.m / .6).replace('<span', '<span id="cb"')}<p id="kcl" class="soft" style="margin-top:10px">${kcT(d.c, c)}</p><div class="two" style="margin-top:20px">${step('v', 'Vitesse (km/h)')}${step('g', 'Pente (%)')}</div>
+<div class="tools">${tool('data-a="pos"', 'body', 'Position')}${F ? tool('data-c2="5"', 'plus', '5 min') + (end ? '' : tool('data-c2="f"', 'check', 'Tout fait')) + (s ? tool('data-c2="0"', 'zero', 'Zéro') : '') : ''}${tool('data-a="snd"', 'note', 'Son et voix')}</div></div>${!F ? '' : dock(cold1(k) && !d.x.length ? warmUp : end && !c.start ? `<button class="go" data-go="accueil">${ic('check')}Terminer la séance</button>` : `<button class="go" data-c2="g">${ic(c.start ? 'pause' : 'play')}${c.start ? 'Mettre en pause' : s ? 'Reprendre' : 'Démarrer'}</button>`)}`}
+ const S = l.sets[x.id] || [], L = todo(x, k), miss = S.slice(0, x.s).findIndex(s => s?.d && !num(s.r)), W = warmLeft(x, k), mine = sel?.h === `${D}-${b}` && sel.j < x.s, j = mine ? sel.j : L[0] ?? x.s - 1, g = goal(x.r), c = coach(x, L.length ? k : k + '~'), m = mine ? S[j]?.d ? j : -1 : miss, un = g.t ? ' s' : ' reps', bw = BODY.includes(info(x)?.[0]), nx = b + 1 < T - 1 ? d.x[b + 1].n : d.c.n
+ return top(x.n, b, find(x.n)) + `<p class="soft" style="margin-top:8px">${x.s} × ${esc(x.r)}, repos ${x.t} s</p>${lockCard(k)}
+${(F ? L.length || mine : kgOf(x, j, k)) ? `<div class="kg"><button data-kg="-1" data-j="${j}"${dis} aria-label="Baisser le poids">−</button><label><input class="t" id="k${j}"${dis} data-s="${j}" data-p="k" inputmode="decimal" maxlength="6" aria-label="Poids série ${j + 1}, en kg" value="${esc(kgOf(x, j, k))}" placeholder="${bw ? '0' : '?'}"><span>${bw ? 'kg en plus' : 'kg'}, série ${j + 1}</span></label><button data-kg="1" data-j="${j}"${dis} aria-label="Monter le poids">+</button></div>` : F ? '<p class="done">Exercice fini, bravo.</p>' : ''}
+${past(k) ? '' : `<p class="tipc${c.d > 0 ? ' more' : ''}">${L.length ? '' : 'La prochaine fois : '}${L.length ? c.act : c.act[0].toLowerCase() + c.act.slice(1)}</p>`}
+<div class="sets" style="grid-template-columns:repeat(${Math.min(x.s, 5)},minmax(0,1fr))">${Array.from({length: x.s}, (_, i) => {const s = S[i] || {}; return `<button data-sel="${i}" id="s${i}" class="${s.d ? 'd' : ''}${i === j && (L.length || mine) ? ' n' : ''}" aria-pressed="${mine && i === j}"><b>${s.d ? s.r ? esc(s.r) + (/^[\d ,.]+$/.test(s.r) ? un : '') : 'Fait' : 'Série ' + (i + 1)}</b>${s.d ? s.k && s.k !== '0' ? esc(s.k) + ' kg' : 'fait' : esc(x.r)}</button>`}).join('')}</div>
+${m >= 0 && F ? `<p style="margin:18px 0 10px;font-weight:600">Série ${m + 1} : ${howMany(x).toLowerCase()}</p>${chips(x, m, S[m])}` : ''}${mine && F ? `<div class="acts"><button data-c="${j}">${S[j]?.d ? `Annuler la série ${j + 1}` : `Cocher la série ${j + 1} sans chrono`}</button></div>` : ''}
+<div class="tools">${tool('data-a="pos"', 'body', 'Position')}${F && L.length ? tool('data-a="alt"', 'swap', 'Remplacer') : ''}${tool('data-a="snd"', 'note', 'Son et voix')}</div></div>
+${!F ? '' : dock(cold1(k) ? warmUp : W.length ? `<button class="go" data-a="heat">${ic('fire')}Séries légères d'abord</button><button class="txt" data-a="begin">Passer à la série 1</button>` : L.length ? `<button class="go" data-a="begin">${ic('play')}Lancer la série ${L[0] + 1}</button>` : b + 1 < T ? `<button class="go" data-go="exo-${D}-${b + 1}">Suivant : ${esc(b + 1 < d.x.length ? d.x[b + 1].n : nx)}</button>` : pctD(d, l) > .999 ? `<button class="go" data-go="accueil">${ic('check')}Terminer la séance</button>` : `<button class="go" data-go="${nextOf(D)}">Finir les autres exercices</button>`)}`},
+progres() {
+ const B = buckets(per), P = buckets(per, 1), cur = range(B[0].a, B[B.length - 1].b), old = range(P[0].a, P[P.length - 1].b), n = cur.filter(isDone).length, dn = chg(n, old.filter(isDone).length)
+ const ids = {}; for (const l of Object.values(logs)) for (const id in l.sets) if (l.sets[id].some(s => s?.d && num(s.k))) ids[id] = 1
+ const nm = id => {for (const d of [...plan.days, ...Object.values(logs).map(l => l.p).filter(Boolean)]) for (const x of d.x) if (x.id === id) return x.n; return (LIB.find(l => l[0] === id) || [])[3] || 'Ancien exercice'}
+ if (met !== 'vol' && !ids[met]) met = 'vol'
+ const first = Object.keys(logs).filter(k => isDone(logs[k])).sort()[0], t = iso(new Date()); let pl = 0, dn2 = 0
+ if (first) for (let q = new Date(Math.max(new Date(first + 'T12:00'), new Date(B[0].a + 'T12:00'))); iso(q) <= t; q = shift(q, 1)) {const k = iso(q), did = isDone(log(k)); if (act(dayK(k)) && (did || k < t)) {pl++; if (did) dn2++}}
+ const w = plan.w, dw = w.length > 1 ? Math.round((w[w.length - 1].kg - w[w.length - 2].kg) * 10) / 10 : null, wk = range(iso(monday()), iso(shift(monday(), 6))).filter(isDone).length, goalW = J.filter((_, i) => act(dayK(iso(shift(monday(), i))))).length, G = plan.goal, best = Object.entries(recs().B).sort((a, b) => b[1].k.localeCompare(a[1].k))
+ let gp = 0; if (G) {const t0 = Math.abs(G.kg - G.from); gp = t0 ? (1 - Math.abs(G.kg - plan.kg) / t0) * 100 : 100; if ((G.kg - G.from) * (plan.kg - G.kg) >= 0) gp = 100}
+ return `${big('Progrès')}${wkF()}${coItem()}<div class="tabs" style="margin-top:32px">${['Semaine', 'Mois', 'Année'].map(p => `<button data-per="${p}" aria-pressed="${p === per}">${p}</button>`).join('')}</div>
+<select id="met" aria-label="Courbe à afficher"><option value="vol">Poids total soulevé</option>${Object.keys(ids).map(id => `<option value="${esc(id)}"${id === met ? ' selected' : ''}>${esc(nm(id))} (charge max)</option>`).join('')}</select><div id="chart" style="margin-top:14px"></div>
+<div class="tiles"><button class="card" data-go="infos">${ic('scale')}<small>Poids</small><b>${fr(plan.kg, 1)} kg</b><small>${dw === null ? 'mettre à jour' : sg(dw).replace('.', ',') + ' kg'}</small></button><div class="card">${ic('cal')}<small>Assiduité</small><b>${pl ? Math.round(dn2 / pl * 100) + ' %' : '–'}</b><small>${pl ? `${dn2} sur ${pl} prévues` : 'à venir'}</small></div></div>
+<h2>Meilleures perfs</h2>${best.length ? `<div class="card best">${best.slice(0, allR ? 99 : 5).map(([id, r]) => `<div class="row"><span><b>${esc(nm(id))}</b><small>${new Date(r.k + 'T12:00').toLocaleDateString('fr-FR', {day: 'numeric', month: 'long'})}</small></span><b class="up">${esc(perf(id, r.k, r.s))}</b></div>`).join('')}</div>${best.length > 5 ? `<div class="acts"><button data-a="more">${allR ? 'Voir moins' : `Voir les ${best.length}`}</button></div>` : ''}` : '<p class="soft">Note un poids et des reps : tes records apparaîtront ici.</p>'}
+<h2>Objectif</h2><button class="item" data-go="infos"><span><b>${G ? `Atteindre ${fr(G.kg, 1)} kg` : 'Choisis ton poids visé'}</b><small>${G ? `${fr(plan.kg, 1)} kg aujourd'hui, départ à ${fr(G.from, 1)} kg` : 'Dans tes infos'}</small>${G ? bar(gp) : ''}</span>${ic('next')}</button>`},
+profil() {
+ const L = level(), X = xp(), wait = GIFT.filter(g => L < g[0]), it = (a, t, u) => `<button class="item" ${a}><span><b>${t}</b><small>${u}</small></span>${ic('next')}</button>`
+ return `<div class="stage me"><b class="t ghost" aria-hidden="true" style="font-size:300px">${L}</b><canvas data-hero="full" role="img" aria-label="Ton avatar 3D en entier"></canvas>${floor}</div><div class="under">${big('Niveau ' + L)}<p class="soft" style="margin-top:8px">${fr(X)} / ${fr(L * 500)} XP${wait[0] ? `. ${wait[0][2]} au niveau ${wait[0][0]}` : ''}</p>${bar((X % 500) / 5)}
+<button class="go" data-go="perso" style="margin:22px 0 18px">Modifier mon personnage</button>
+${it('data-go="infos"', 'Mes infos', `${fr(plan.kg, 1)} kg, ${plan.cm} cm${plan.goal ? `, objectif ${fr(plan.goal.kg, 1)} kg` : ''}`)}${it('data-go="sons"', 'Sons et musique', prefs.sound ? 'Activés' : 'Coupés')}${it('data-go="reglages"', 'Réglages', 'Animations, tests, remise à zéro')}</div>`},
+perso() {return `<div class="stage pz">${floor}<canvas id="pface" data-hero="bust"${persF()} role="img" aria-label="Ton personnage en 3D"></canvas><div class="row top"><button class="ic" data-go="profil" aria-label="Retour au profil">${ic('back')}</button></div></div><div class="pers">${persIn(plan.look, true)}</div>`},
+infos() {return `${retP}${big('Mes infos')}<label style="margin-top:20px">Prénom<input id="pn" maxlength="24" value="${esc(plan.name)}" placeholder="Ton prénom"></label><div class="row" style="margin-top:12px;align-items:flex-end"><label>Poids (kg)<input id="kg" inputmode="decimal" maxlength="5" value="${fr(plan.kg, 1)}"></label><label>Taille (cm)<input id="cm" inputmode="numeric" maxlength="3" value="${plan.cm}"></label><label>Visé (kg)<input id="gk" inputmode="decimal" maxlength="5" value="${plan.goal ? fr(plan.goal.kg, 1) : ''}" placeholder="–"></label></div>`},
+reglages() {return `${retP}${big('Réglages')}<div style="margin-top:20px">${tog('still', 'Avatar animé', !prefs.still)}${tog('dev', 'Mode développeur', prefs.dev)}${prefs.dev || sb ? `<button class="item" data-go="dev"><span><b>Outils de test</b><small>Séance d'essai, son et journal des bugs</small></span>${ic('next')}</button>` : ''}</div>
+<h2>Remettre à zéro</h2><div class="acts"><button data-a="wipeW">Effacer cette semaine</button><button data-a="wipeA" style="color:#ff9a9a">Tout remettre à zéro</button></div><p class="soft" id="sync" style="margin-top:16px">${esc(sync)}</p>`}}
+const retP = `<div class="row bk"><button class="ic" data-go="profil" aria-label="Retour au profil">${ic('back')}</button></div>`
+const tog = (a, t, v) => `<button class="tog" data-a="${a}" id="t-${a}" role="switch" aria-checked="${!!v}"><span>${t}</span><i></i></button>`
+// Série touchée sur la page d'un exercice : on peut la corriger, l'annuler ou la cocher
+let sel = null
+const BODY = ['kpush', 'air', 'wlunge', 'bridge', 'heel', 'sup', 'push', 'dips', 'pull', 'leg', 'crunch', 'plank', 'climb']
+// Panneau du bas : bonne position, ou son et voix
+let sh = 'pos'
+// Ordre des exercices : on glisse la poignée ou on touche les flèches, enregistré à la fermeture
+// Coach d'ordre : quel exercice avant quel autre, et pourquoi. Il conseille, rien ne change sans un appui
+const W1 = s => s.split(' '), HEAVY = W1('squat rdl bench ohp row pull'), PUSH = W1('bench incl dbb chest push kpush dips close'), PULL = W1('lat pull row seat orow')
+const TIRE = [['rope skull kick', [...PUSH, 'ohp', 'sohp'], 'tes triceps'], ['fly', PUSH, 'tes pecs'], ['side front', [...PUSH, 'ohp', 'sohp'], 'tes épaules'], ['curl dbc hammer preach cabc', PULL, 'tes biceps'], ['face rear rfly', PULL, 'l\'arrière de tes épaules'], ['lext', W1('squat press lunge gob'), 'tes cuisses'], ['lcurl', W1('rdl hip squat'), 'l\'arrière de tes cuisses'], ['calf calfs', W1('squat press lunge gob rdl'), 'tes mollets']].map(([a, b, c]) => [W1(a), b, c])
+const FIRST = [['squat', 'press lunge gob rdl hip'], ['bench', 'dips close push'], ['incl dbb chest', 'dips close push'], ['pull', 'lat'], ['row', 'seat orow']].map(p => p.map(W1))
+// Raison pour laquelle a doit passer avant b, sinon rien
+const why = (a, b) => {const p = info(a), q = info(b); if (!p || !q) return ''; const i = p[0], j = q[0], A = p[2] === 'Abdos'
+ if (q[2] === 'Abdos') return A ? '' : `${b.n} à la fin : tes abdos te tiennent droit pendant le reste.`
+ const t = TIRE.find(r => r[0].includes(j)); if (A) return ''
+ if (t?.[1].includes(i)) return `${a.n} avant ${b.n} : sinon ${t[2]} ${/^tes/.test(t[2]) ? 'seront fatigués' : 'sera fatigué'} trop tôt.`.replace(/(tes (?:épaules|cuisses) seront fatigué)s/, '$1es')
+ if (t && HEAVY.includes(i) || FIRST.some(r => r[0].includes(i) && r[1].includes(j))) return `${a.n} avant ${b.n} : c'est le plus dur, fais-le avec toute ta force.`
+ return ''}
+// Meilleur ordre, au plus près du tien. Il vaut aussi pour les semaines d'après, donc les séries déjà faites ne comptent pas
+function advise(X) {
+ const F = plan.focus, R = F ? [...X].sort((a, b) => (coM(b)[0] === F) - (coM(a)[0] === F)) : X, tips = [], seen = new Set()
+ X.forEach((b, j) => X.slice(j + 1).forEach(a => {const w = why(a, b), id = info(b)?.[2] === 'Abdos' ? b : a; if (w && !seen.has(id)) {seen.add(id); tips.push(w)}}))
+ const left = [...R], out = []; while (left.length) {const i = Math.max(0, left.findIndex(b => !left.some(a => a !== b && why(a, b)))); out.push(left.splice(i, 1)[0])}
+ const up = F && !tips.length && out.find((x, i) => coM(x)[0] === F && X.indexOf(x) > i); if (up) tips.push(`${up.n} plus tôt : ${COM[F][1]}, c'est ton objectif.`)
+ return {tips, x: tips.length ? out : X}}
+const ordIds = X => X.map(x => x.id).join()
+const ordSig = X => ordIds(X) + '|' + (plan.focus || '')
+const ordCard = (D, k, d) => {if (past(k) || d.x.length < 2 || get('mu-ord', {})[D] === ordSig(d.x)) return ''; const {tips} = advise(d.x); return tips.length ? `<button class="item" data-a="ord" style="margin-top:14px"><span><b>Le coach te conseille un autre ordre</b><small>${esc(tips[0])}</small></span>${ic('next')}</button>` : ''}
+const ordAdv = () => {const X = dayK(ordK).x; return advise(ordL.map(i => X[i]))}
+const ordTop = a => a.tips.length ? `<button class="item" type="button" id="ordA" style="margin-top:14px"><span><b>Mettre l'ordre du coach</b><small>${a.tips.length > 1 ? a.tips.length + ' conseils, juste en bas' : '1 conseil, juste en bas'}</small></span>${ic('check')}</button>` : `<div class="item" style="margin-top:14px"><span><b>Ton ordre est bon</b><small>Le coach ne changerait rien</small></span>${ic('check')}</div>`
+const ordWhy = a => a.tips.length ? `<h3 style="margin:18px 0 8px">Pourquoi changer</h3>${a.tips.slice(0, 4).map(t => `<p class="soft" style="margin:0 0 8px">${esc(t)}</p>`).join('')}` : ''
+// Coach complet : équilibre des muscles, objectif, blocage et fatigue. Des règles fixes, et rien ne change sans un appui
+// Muscle : [nom, dans une phrase, séries par semaine au minimum, séries visées si c'est l'objectif]
+const COM = {pec: ['Pecs', 'tes pecs', 10, 14], dos: ['Dos', 'ton dos', 10, 14], epa: ['Épaules', 'tes épaules', 8, 14], bi: ['Biceps', 'tes biceps', 6, 12], tri: ['Triceps', 'tes triceps', 6, 12], cui: ['Cuisses', 'tes cuisses', 8, 12], arr: ['Fessiers et ischios', 'tes fessiers et tes ischios', 8, 12], mol: ['Mollets', 'tes mollets', 4, 8], abd: ['Abdos', 'tes abdos', 4, 8]}
+// Muscle principal d'abord (1 série), puis ceux qui aident (une demi-série)
+const COU = Object.fromEntries([['bench incl dbb chest push kpush', 'pec tri epa'], ['fly', 'pec'], ['close dips', 'tri pec'], ['rope skull kick', 'tri'], ['squat press lunge gob air wlunge', 'cui arr'], ['lext', 'cui'], ['rdl hip lcurl drdl bridge', 'arr'], ['sup', 'dos arr'], ['calf calfs heel', 'mol'], ['lat pull row seat orow', 'dos bi'], ['face side rear front rfly', 'epa'], ['curl dbc hammer preach cabc', 'bi'], ['ohp sohp', 'epa tri'], ['plank leg crunch climb', 'abd']].flatMap(([a, b]) => W1(a).map(i => [i, W1(b)])))
+const COP = {pec: 'fly dbb chest incl', dos: 'seat lat orow pull sup', epa: 'side sohp rear', bi: 'dbc cabc hammer preach', tri: 'rope skull kick', cui: 'lext press gob lunge air', arr: 'lcurl hip rdl drdl bridge', mol: 'calfs calf heel', abd: 'crunch leg plank'}
+const coM = x => COU[info(x)?.[0]] || [], coN = days => {const N = Object.fromEntries(Object.keys(COM).map(m => [m, 0])); for (const d of days) for (const x of d.x) coM(x).forEach((m, i) => N[m] += i ? x.s / 2 : x.s); return N}
+const coGoal = m => Math.round(COM[m][plan.focus === m ? 3 : 2] * (plan.ob ? [.6, .8, 1][plan.ob.lvl] * (plan.ob.days < 3 ? .7 : 1) : 1))
+// Conseil refusé ou appliqué : on n'en reparle pas avant n jours
+const coMute = (id, n) => {const q = plan.co?.[id]; return !!q && iso(shift(new Date(), -n)) < q}
+// Ajoute environ n séries pour un muscle : d'abord sur les exercices déjà là, sinon un exercice en plus
+function coMore(m, n) {
+ const days = copy(plan.days), out = [], has = new Set(days.flatMap(d => d.x.map(x => info(x)?.[0]))); let left = Math.min(4, Math.ceil(n))
+ days.flatMap((d, i) => d.x.filter(x => coM(x)[0] === m && x.s < 4).map(x => [x, i])).slice(0, left > 2 ? 1 : 2).forEach(([x, i]) => {if (left > 0) {out.push(`${J[i]} : ${x.n}, ${x.s + 1} séries au lieu de ${x.s}`); x.s++; left--}})
+ const id = left > 1 && W1(COP[m]).find(i => !has.has(i) && okNow(i))
+ if (id) {
+  const on = i => days[(i + 7) % 7].x.reduce((a, x) => a + (coM(x)[0] === m ? x.s : coM(x).includes(m) ? x.s / 2 : 0), 0)
+  const D = days.map((d, i) => i).filter(i => days[i].x.length && days[i].x.length < 8 && estMin(days[i]) < 105).sort((a, b) => on(a) * 2 + on(a - 1) + on(a + 1) - on(b) * 2 - on(b - 1) - on(b + 1) || estMin(days[a]) - estMin(days[b]))[0]
+  if (D !== undefined) {const x = {...mkx(LIB.find(l => l[0] === id)), s: Math.min(3, Math.max(2, left))}, X = days[D].x; let p = X.length; while (p > 0 && !(X.slice(p).every(z => !why(z, x)) && X.slice(0, p).every(z => !why(x, z)))) p--; X.splice(p, 0, x); left -= x.s; out.push(`${J[D]} : ${x.n} en plus, ${x.s} séries`)}}
+ if (left > 0) for (const d of days) for (const x of d.x) if (left > 0 && coM(x)[0] === m && x.s < 5 && !out.some(o => o.includes(x.n))) {out.push(`${J[days.indexOf(d)]} : ${x.n}, ${x.s + 1} séries au lieu de ${x.s}`); x.s++; left--}
+ return {days, out}}
+function coLess(m) {const days = copy(plan.days), out = []; for (const big of [false, true]) for (const d of days) for (const x of d.x) if (coN(days)[m] > 20 && coM(x)[0] === m && isBig(x) === big && x.s > 2) {out.push(`${J[days.indexOf(d)]} : ${x.n}, ${x.s - 1} séries au lieu de ${x.s}`); x.s--} return {days, out}}
+// Niveau de chaque séance d'un exercice, avec les reps notées seulement : force estimée, ou reps si c'est sans poids
+function coHist(x, from = '') {
+ const min = [from, iso(shift(new Date(), -60))].sort()[1], H = []
+ for (const k of Object.keys(logs).sort()) {if (k <= min || k >= now0()) continue; const S = (logs[k].sets?.[x.id] || []).filter(s => s?.d && s.q && num(s.r) > 0); if (!S.length) continue; const w = S.every(s => num(s.k) > 0); H.push({k, w, v: sum(S, s => w ? e1(s, tenu(x.id, logs[k])) : num(s.r)) / S.length})}
+ return H.filter(h => h.w === H[H.length - 1].w)}
+const coX = () => {const o = {}; for (const d of plan.days) for (const x of d.x) o[x.id] = o[x.id] || x; return Object.values(o)}
+const coLite = () => plan.co?.lite >= now0() ? plan.co.lite : ''
+function coReps(x) {const g = goal(x.r), big = isBig(x); if (g.t) return null; return g.lo >= 12 ? ['8-12', 'un peu plus lourd'] : g.lo >= 8 ? big ? ['6-8', 'plus lourd'] : ['12-15', 'un peu plus léger'] : ['10-12', 'un peu plus léger']}
+function coTips() {
+ const T = [], X = coX(), N = coN(plan.days)
+ // Fatigue : au moins 3 exercices en baisse d'une séance à l'autre
+ let n = 0; const low = []
+ if (!coLite() && !coMute('fat', 21)) for (const x of X) {const H = coHist(x, plan.co?.fat), a = H[H.length - 1], b = H[H.length - 2]; if (!b || a.k < iso(shift(new Date(), -8))) continue; n++; if (a.v < b.v * .96) low.push(x.n)}
+ if (low.length > 2 && low.length * 2 >= n) T.push({id: 'fat', t: 'Tu as l\'air fatigué', p: `Tu as baissé sur ${low.length} exercices : ${low.slice(0, 3).join(', ')}. Fais 7 jours plus légers : mêmes poids, environ deux fois moins de séries. Tu repars plus fort après.`, ok: 'Semaine légère'})
+ // Blocage : rien de mieux sur les 2 dernières séances que sur celles d'avant
+ else if (!coLite()) for (const x of X) {
+  const H = coHist(x, plan.co?.['st-' + x.id]); if (H.length < 3 || H[H.length - 1].k < iso(shift(new Date(), -21))) continue
+  if (Math.max(...H.slice(-2).map(h => h.v)) > Math.max(...H.slice(0, -2).map(h => h.v)) * 1.005) continue
+  const r = H[H.length - 1].w ? coReps(x) : null, has = new Set(X.map(z => info(z)?.[0])), a = info(x) && alts(x, {x: [x]}).find(z => !has.has(z[0]) && z[9] === info(x)[9]); if (!r && !a) continue
+  T.push({id: 'st-' + x.id, x, r, a, t: `${x.n} : tu bloques`, p: `Tes 2 dernières séances ne sont pas meilleures que celles d\'avant. ${r ? `Passe de ${x.r} à ${r[0]} reps, ${r[1]}` : `Essaie ${a[3]} à la place`} : ton corps a besoin de nouveau.`, ok: r ? `Passer à ${r[0]} reps` : 'Changer d\'exercice', alt: r && a ? `Essayer ${a[3]}` : ''}); if (T.length > 1) break}
+ // Équilibre et objectif
+ const any = plan.days.some(d => d.x.length), B = []
+ if (any) for (const m in COM) {
+  const f = plan.focus === m, id = (f ? 'fo-' : 'eq-') + m; if (coMute(id, 28)) continue
+  if (N[m] < coGoal(m) && (f || !plan.born || iso(shift(new Date(), -14)) >= plan.born)) {const c = coMore(m, coGoal(m) - N[m]); if (c.out.length) B.push({id, m, c, z: f ? 9 : 1 - N[m] / coGoal(m), t: f ? `Objectif : ${COM[m][0].toLowerCase()}` : `Pas assez de travail pour ${COM[m][1]}`, p: `${fr(N[m], 1)} séries par semaine, vise ${coGoal(m)}. Voilà ce que je changerais :`, ok: 'Appliquer'})}
+  else if (N[m] > 22) {const c = coLess(m); if (c.out.length) B.push({id, m, c, z: .1, t: `Trop de séries pour ${COM[m][1]}`, p: `${fr(N[m], 1)} séries par semaine, ça fait beaucoup pour récupérer. Voilà ce que je changerais :`, ok: 'Appliquer'})}}
+ return [...T, ...B.sort((a, b) => b.z - a.z).slice(0, 2)]}
+// w : 1 = appliquer, 2 = autre exercice, 0 = plus tard
+function coDo(id, w) {
+ const c = coTips().find(c => c.id === id); if (!c) return draw()
+ const t = now0(), old = JSON.stringify([plan.days, plan.co || null, plan.pr || 0]), was = {}, keep = k => {if (!(k in was)) was[k] = logs[k]?.p ? copy(logs[k].p) : 0}
+ plan.co = {...plan.co, [id]: t}
+ if (w) {
+  // La séance du jour déjà commencée ne change pas
+  if (id !== 'fat' && logs[t] && full(logs[t]) && !logs[t].p?.o) {keep(t); logs[t].p = {...copy(plan.days[today()]), o: 1}; save(t)}
+  if (id === 'fat') {plan.co.lite = iso(shift(new Date(), 6)); for (let i = 0; i < 7; i++) {const k = iso(shift(new Date(), i)), d = plan.days[dow(k)]; if (!d.x.length || logs[k] && (full(logs[k]) || logs[k].p?.o)) continue; keep(k); mut(k).p = {...copy(d), x: d.x.map(x => ({...copy(x), s: Math.min(x.s, Math.max(2, Math.ceil(x.s / 2)))})), o: 1}; save(k)}}
+  else if (c.c) {plan.days = c.c.days; plan.pr = 1}
+  else for (const d of plan.days) d.x = d.x.map(x => x.id !== c.x.id ? x : c.r && w === 1 ? {...x, r: c.r[0]} : {...mkx(LIB.find(l => l[0] === c.a[0])), s: x.s})}
+ save('plan'); draw()
+ say(!w ? 'Ok, je t\'en reparle plus tard' : id === 'fat' ? 'Semaine légère en place' : 'Programme mis à jour', () => {const [d, co, pr] = JSON.parse(old); plan.days = d; plan.co = co || {}; plan.pr = pr; save('plan'); for (const k in was) {if (was[k]) logs[k].p = was[k]; else delete logs[k].p; save(k)}})}
+const coCard = c => `<div class="card" style="margin-top:12px;padding:16px"><h3>${esc(c.t)}</h3><p class="soft" style="margin-top:6px">${esc(c.p)}</p>${(c.c?.out || []).map(o => `<p style="margin-top:8px">${esc(o)}</p>`).join('')}<div class="acts"><button data-co="${esc(c.id)}" data-cw="1" style="background:var(--v)">${esc(c.ok)}</button>${c.alt ? `<button data-co="${esc(c.id)}" data-cw="2" style="background:#2a1f4a">${esc(c.alt)}</button>` : ''}<button data-co="${esc(c.id)}" data-cw="0" style="background:#2a1f4a">Plus tard</button></div></div>`
+const coItem = () => {const T = coTips(); return `<button class="item" data-go="coach" style="margin-top:16px"><span><b>Ton coach</b><small>${T.length ? esc(T[0].t) + (T.length > 1 ? `, et ${T.length - 1} autre${T.length > 2 ? 's' : ''} conseil${T.length > 2 ? 's' : ''}` : '') : Object.values(logs).some(isDone) ? 'Tout est bon, continue comme ça' : 'Fais ta première séance, je te conseille ensuite'}</small></span>${ic('next')}</button>`}
+const coHome = () => {const c = coTips().find(c => c.id === 'fat' || c.x); return c ? `<button class="item" data-go="coach"><span><b>${esc(c.t)}</b><small>Ton coach a une idée</small></span>${ic('next')}</button>` : ''}
+V.sons = () => {const B = ([n, t]) => `<button data-tr="${n}" aria-pressed="${demo?.n === n}">${ic(demo?.n === n ? 'stop' : 'play')}<span>${demo?.n === n && demo.end === Infinity ? 'Préparation…' : t}</span></button>`, G = (h, p, T) => `<h2>${h}</h2><p class="soft" style="margin:-4px 0 12px">${p}</p><div class="trk">${T.map(B).join('')}</div>`
+ return `<div class="row bk"><button class="ic" data-go="profil" aria-label="Retour au profil">${ic('back')}</button></div>${big('Sons')}<div style="margin:20px 0 24px">${tog('sound', 'Tous les sons', prefs.sound)}${tog('mus', 'Musique d\'effort', prefs.music !== false)}${tog('voice', 'Voix du coach', prefs.voice !== false)}${tog('menu', 'Musique du menu', prefs.menu !== false)}</div><p class="soft" style="margin-top:8px">Touche un morceau pour l'écouter 15 secondes.</p>${G('Ambiance', 'Menu, au hasard, et pause', [...MENS, [PAU, 'Pause']])}${G('Départ', 'Échauffement et premières séries', BIB[1])}${G('Ça chauffe', 'Milieu d\'exercice et cardio', BIB[2])}${G('À fond', 'Avant-dernière série', BIB[3])}${G('Boss final', 'Dernière série, 200 BPM', BIB[4])}`}
+V.coach = () => {
+ const T = coTips(), N = coN(plan.days), X = coX(), rdy = X.filter(x => coHist(x).length > 2).length, un = X.filter(x => !coM(x).length), L = coLite()
+ return `<div class="row bk"><button class="ic" data-go="progres" aria-label="Retour">${ic('back')}</button><span class="soft">Il propose, tu décides</span></div>${big('Ton coach')}
+${L ? `<div class="card" style="margin-top:16px;padding:16px"><h3>Semaine légère en cours</h3><p class="soft" style="margin-top:6px">Jusqu'à ${dayT(L)}. Mêmes poids, moins de séries. Arrête-toi avant d'être à bout.</p></div>` : ''}
+<h2>Ses conseils</h2>${T.length ? T.map(coCard).join('') : `<p class="soft">${X.length ? plan.focus && N[plan.focus] >= coGoal(plan.focus) ? `Rien à changer : ton programme travaille déjà bien ${COM[plan.focus][1]}.` : 'Rien à changer pour l\'instant.' : 'Ajoute des exercices à ta semaine et je te conseillerai.'}</p>`}
+<h2>Ton objectif</h2><p class="soft">Choisis un muscle à développer en premier.</p><div class="acts"><button id="cf-" data-cf="" aria-pressed="${!plan.focus}">Équilibré</button>${Object.keys(COM).map(m => `<button id="cf-${m}" data-cf="${m}" aria-pressed="${plan.focus === m}">${COM[m][0]}</button>`).join('')}</div>
+<h2>Séries par semaine</h2>${Object.keys(COM).map(m => `<div style="margin-bottom:16px"><div class="row" style="justify-content:space-between"><b>${COM[m][0]}</b><small>${fr(N[m], 1)} ${N[m] < coGoal(m) ? `sur ${coGoal(m)}` : N[m] > 22 ? 'séries, c\'est trop' : 'séries, c\'est bon'}</small></div>${bar(N[m] / coGoal(m) * 100)}</div>`).join('')}<p class="soft">Un muscle qui aide compte pour une demi-série : les triceps au développé couché, par exemple.${un.length ? ` Pas compté : ${esc(un.map(x => x.n).join(', '))}.` : ''}</p>
+<h2>Progrès et fatigue</h2><p class="soft">${!X.length ? 'Rien à suivre pour l\'instant.' : rdy ? `Je suis tes progrès sur ${rdy} exercice${rdy > 1 ? 's' : ''} sur ${X.length}.` : 'J\'apprends encore à te connaître.'} ${rdy < X.length ? 'Il me faut 3 séances du même exercice pour voir si tu bloques, et 2 pour voir ta fatigue. Note bien tes reps.' : ''}</p>`}
+let ordD = 0, ordK = '', ordL = [], ordT = '', grab = null
+const ordRows = () => {const X = dayK(ordK).x, N = ordL.length; return ordL.map((o, i) => {const n = esc(X[o]?.n || ''); return `<div class="or"><span class="gr">${ic('grip')}</span><b>${n}</b><button class="ic" type="button" id="ou${o}" data-mv="-1"${i ? '' : ' disabled'} aria-label="Monter ${n}">${ic('up')}</button><button class="ic" type="button" id="od${o}" data-mv="1"${i < N - 1 ? '' : ' disabled'} aria-label="Descendre ${n}">${ic('down')}</button></div>`}).join('')}
+const ordHtml = () => {const a = ordAdv(); return `<h2>Changer l'ordre</h2><p class="soft" id="ordS" role="status">${ordT || 'Glisse les trois traits ou touche les flèches. Tes séries notées ne bougent pas.'}</p>${ordTop(a)}<div id="ordB">${ordRows()}</div>${ordWhy(a)}`}
+const ordMove = (i, to) => {if (to < 0 || to >= ordL.length || to === i) return false; ordL.splice(to, 0, ordL.splice(i, 1)[0]); ordT = `${esc(dayK(ordK).x[ordL[to]].n)} : numéro ${to + 1} sur ${ordL.length}`; return true}
+function sheet() {
+ if (!$('sh').open) return; const R = route(), foc = document.activeElement?.id, d = R.D === undefined ? null : dayAt(R.D), x = d?.x[R.b]
+ if (sh === 'ord') {if (!grab) $('shB').innerHTML = ordHtml(); if (foc) $(foc)?.focus({preventScroll: true}); return}
+ $('shB').innerHTML = sh === 'snd' ? `<h2>Son et voix</h2>${tog('sound', 'Tous les sons', prefs.sound)}${tog('mus', 'Musique d\'effort', prefs.music !== false)}${tog('voice', 'Voix du coach', prefs.voice !== false)}`
+  : d ? `<h2>${esc(x ? x.n : d.c.n)}</h2>${x && posOf(x) && x.c === info(x)[7] ? '' : `<p>${esc((x || d.c).c || '')}</p>`}${posCard(x ? posOf(x) : POS[d.c.k])}` : ''
+ if (foc) $(foc)?.focus({preventScroll: true})}
+const openSh = n => {sh = n; $('sh').querySelector('.shut').textContent = n === 'ord' ? 'C\'est bon' : 'Fermer'; if (n === 'ord') {ordD = route().D; ordK = key(ordD); ordL = dayK(ordK).x.map((_, i) => i); ordT = ''; grab = null} $('sh').showModal(); sheet(); $('sh').scrollTop = 0}
+const kcT = (C, c) => {const n = kcalOf(c, C), r = C.m - secs(c) / 60; return `<b id="kc">${Math.round(n)} kcal</b> brûlées${r > 0 ? `, environ ${Math.round(n + r * kpm(C))} kcal pour ${C.m} min` : ''}`}
+const lib = () => {const q = norm(libq); let g = ''; return LIB.filter(l => norm(l[2] + ' ' + l[3]).includes(q)).map(l => (l[2] !== g ? `<h2>${g = l[2]}</h2>` : '') + line(`data-lib="${l[0]}"`, l[3], `${l[4]} × ${l[5]}`, l[1])).join('') || '<p class="soft" style="padding:16px 20px">Aucun exercice trouvé.</p>'}
+
+// Périodes du graphique ; back = 1 donne la période d'avant
+function buckets(p, back = 0) {
+ const o = {day: 'numeric', month: 'numeric'}
+ if (p === 'Semaine') return J.map((j, i) => {const d = iso(shift(monday(-back), i)); return {a: d, b: d, t: j.slice(0, 1)}})
+ if (p === 'Mois') return [3, 2, 1, 0].map(i => {const m = monday(-i - back * 4); return {a: iso(m), b: iso(shift(m, 6)), t: m.toLocaleDateString('fr-FR', o)}})
+ const n = new Date(); return Array.from({length: 12}, (_, i) => {const y = n.getFullYear() - back, m = n.getMonth() - 11 + i, a = new Date(y, m, 1, 12); return {a: iso(a), b: iso(new Date(y, m + 1, 0, 12)), t: a.toLocaleDateString('fr-FR', {month: 'narrow'})}})}
+function chart() {
+ const el = $('chart'); if (!el) return
+ const B = buckets(per), v = B.map(b => {const l = range(b.a, b.b); return met === 'vol' ? sum(l, volOf) : Math.max(0, ...l.map(x => maxOf(x, met)))}), W = el.clientWidth, H = 200, max = Math.max(...v)
+ if (!max) {el.innerHTML = '<p class="soft" style="padding:56px 16px;text-align:center">Ta courbe apparaîtra ici dès que tu auras coché une série avec un poids.</p>'; return}
+ const st = 10 ** Math.floor(Math.log10(max)), u = [1, 2, 2.5, 5, 10].map(m => m * st / 2).find(s => s * 4 >= max * 1.05) || st * 5, top = u * 4, L = 54, x = i => L + 12 + i * (W - L - 28) / (B.length - 1), y = n => 14 + (H - 44) * (1 - n / top)
+ const pts = v.map((n, i) => [x(i), y(n), n]).filter(p => met === 'vol' || p[2]), li = pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L')
+ el.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="Évolution : ${B.map((b, i) => b.t + ' ' + fr(v[i], 1) + ' kg').join(', ')}" style="display:block"><defs><linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#7c3aed" stop-opacity=".75"/><stop offset="1" stop-color="#7c3aed" stop-opacity=".05"/></linearGradient></defs>${[0, 1, 2, 3, 4].map(i => `<path d="M${L} ${y(u * i)}H${W}" stroke="#2a2340"/><text x="${L - 6}" y="${y(u * i) + 4}" text-anchor="end" fill="#aca4c2" font-size="13">${top >= 4000 ? fr(u * i / 1000, 1) + ' t' : fr(u * i, 1)}</text>`).join('')}${pts.length > 1 ? `<path d="M${pts[0][0]} ${y(0)}L${li}L${pts[pts.length - 1][0]} ${y(0)}z" fill="url(#gr)"/><path d="M${li}" fill="none" stroke="#a56bff" stroke-width="3" stroke-linejoin="round"/>` : ''}${pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="4.500" fill="#c9a6ff"/>`).join('')}${B.map((b, i) => `<text x="${x(i)}" y="${H - 6}" text-anchor="middle" fill="#aca4c2" font-size="13">${b.t}</text>`).join('')}</svg><small style="display:block;text-align:center">${top >= 4000 ? 't = tonnes' : 'en kg'}</small>`}
+
+let shown = '', allR = false, rang = -1, tourne = 0; const RANG = {accueil: 0, entrainements: 1, progres: 2, profil: 3, seance: 5, chauf: 6, exo: 7}
+function draw() {
+ const R = route(), foc = document.activeElement?.id, h = location.hash, el = $('app'), rg = (RANG[R.r] ?? 4) * 100 + (R.b || 0); if (h !== shown && rang >= 0) {el.style.setProperty('--dx', rg < rang ? '-22px' : '22px'); el.dataset.pg = tourne ^= 1} else delete el.dataset.pg; rang = rg; el.innerHTML = V[R.r](R)
+ if (R.r === 'exo') {const x = dayAt(R.D).x[R.b], l = x ? todo(x, key(R.D)) : []; kitchen(l.length ? track(l[0], l.length === 1, R.b) : first1())} const tab = {accueil: 0, entrainements: 1, bibliotheque: 1, progres: 2, coach: 2, profil: 3, sons: 3, dev: 3, perso: 3, infos: 3, reglages: 3}[R.r]; $('nav').hidden = tab === undefined
+ $('nav').innerHTML = [['accueil', 'home', 'Accueil'], ['entrainements', 'bell', 'Entraînements'], ['progres', 'chart', 'Progrès'], ['profil', 'user', 'Profil']].map((t, i) => `<button data-go="${t[0]}"${i === tab ? ' aria-current="page"' : ''} aria-label="${t[2]}">${ic(t[1])}</button>`).join('')
+ chart(); sheet(); if (h !== shown) {shown = h; scrollTo(0, 0)} else if (foc) $(foc)?.focus({preventScroll: true})}
+function paint() {if (ob) return; const n = lvl ?? level(); window.muLook = {...plan.look, fit: Math.min(1, Math.sqrt((n - 1) / 19)), acc: worn(n)}; window.muPaint?.(); if (window.muSexOn && window.muSexOn !== (plan.look.sex || 'm')) window.muAvatar?.()}
+
+// Sons fabriqués par le navigateur : [fréquence, départ, durée]
+const SON = {tap: [[520, 0, .05]], day: [[440, 0, .05], [660, .05, .06]], on: [[660, 0, .08], [990, .08, .14]], off: [[500, 0, .07], [330, .07, .1]], hop: [[300, 0, .08], [450, .07, .08], [700, .14, .12]], win: [[523, 0, .12], [659, .12, .12], [784, .24, .12], [1047, .36, .3]], tic: [[740, 0, .09]], bip: [[880, 0, .14], [880, .25, .14], [880, .5, .2]]}
+const wake = () => {try {if (!ac || ac.state === 'closed') {try {if (navigator.audioSession) navigator.audioSession.type = 'playback'} catch {} const c = ac = new AudioContext(); c.onstatechange = () => {if (c === ac) jot('Son : ' + c.state)}} ac.resume()?.catch?.(() => {})} catch {}}
+// Le téléphone peut couper le son (verrouillage, appel, notification, autre app). On le relance, et s'il reste bloqué on repart avec un moteur neuf
+let acT = -1, sick = 0, newAt = 0
+const renew = () => {const o = ac; jot('Moteur du son recréé'); newAt = Date.now(); sick = 0; acT = -1; mus = null; ac = null; try {o.close()?.catch?.(() => {})} catch {} wake(); tune()}
+const heal = () => {
+ if (!ac || !prefs.sound || document.hidden || !(cd || run || wanted())) {sick = 0; acT = -1; return}
+ if (ac.state === 'running' && ac.currentTime !== acT) {acT = ac.currentTime; sick = 0; return}
+ if (!sick) {sick = Date.now(); jot('Son coupé ou bloqué pendant : ' + momT())} wake(); if (Date.now() - sick > 2500 && Date.now() - newAt > 8000) renew()}
+for (const e of ['touchend', 'click']) document.addEventListener(e, () => {if (sick && Date.now() - sick > 900) renew(); else if (ac && ac.state !== 'running') wake()}, true)
+const son = n => {if (!prefs.sound) return; wake(); try {for (const [f, t, d] of SON[n]) {const o = ac.createOscillator(), g = ac.createGain(), a = ac.currentTime + t; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(.0001, a); g.gain.exponentialRampToValueAtTime(.16, a + .008); g.gain.exponentialRampToValueAtTime(.0001, a + d); o.connect(g).connect(ac.destination); o.start(a); o.stop(a + d + .02)}} catch {}}
+window.muSound = son; window.muStill = prefs.still
+// Décompte 5-4-3-2-1 en musique, puis la voix (fichiers créés avec ElevenLabs)
+const clip = {}
+async function load(n) {
+ try {
+  const r = await fetch(n + '.mp3'); if (!r.ok) return
+  const b = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await r.arrayBuffer()), c = b.getChannelData(0); let i = 0; while (i < c.length && Math.abs(c[i]) < .02) i++
+  clip[n] = {b, at: i < c.length ? i / b.sampleRate : 0}} catch {}}
+// Musique de secours fabriquée ici, tant que decompte.mp3 manque : grosse caisse, caisse claire qui accélère, montée
+async function spare() {
+ try {
+  const c = new OfflineAudioContext(1, 44100 * 5.3, 44100), nz = c.createBuffer(1, 44100 * 5, 44100), d = nz.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+  const env = (t, v, l) => {const g = c.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + l); g.connect(c.destination); return g}
+  const kick = t => {const o = c.createOscillator(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + .18); o.connect(env(t, .8, .38)); o.start(t); o.stop(t + .4)}
+  const snare = (t, v) => {const n = c.createBufferSource(), f = c.createBiquadFilter(); n.buffer = nz; f.type = 'highpass'; f.frequency.value = 1500; n.connect(f).connect(env(t, v, .09)); n.start(t, t % 3); n.stop(t + .1)}
+  const bass = (t, f) => {const o = c.createOscillator(), l = c.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = f; l.frequency.value = 300 + t * 380; o.connect(l).connect(env(t, .3, .24)); o.start(t); o.stop(t + .25)}
+  for (let t = 0; t < 5; t += .5) kick(t); for (let i = 0; i < 20; i++) bass(i / 4, [55, 55, 65.4, 55, 73.4][Math.floor(i / 4)])
+  for (let t = 1; t < 5; t += t < 3 ? .5 : t < 4 ? .25 : .125) snare(t, .1 + t * .05)
+  const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = nz; f.type = 'bandpass'; f.frequency.setValueAtTime(300, 0); f.frequency.exponentialRampToValueAtTime(7000, 5); g.gain.setValueAtTime(.01, 0); g.gain.linearRampToValueAtTime(.3, 5); n.connect(f).connect(g).connect(c.destination); n.start(0)
+  const b = await c.startRendering(); if (!clip.decompte) clip.decompte = {b, at: 0}} catch {}}
+// Voix de secours : celle du téléphone
+const speak = t => {try {const v = new SpeechSynthesisUtterance(t); v.lang = 'fr-FR'; v.rate = 1.1; speechSynthesis.cancel(); speechSynthesis.speak(v); return true} catch {return false}}
+load('decompte').then(() => clip.decompte || spare()); load('commencer')
+const play = (n, vol, len) => {
+ if (!prefs.sound || !clip[n]) return null; wake()
+ try {const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime + .02; s.buffer = clip[n].b; g.gain.value = vol; if (len) {g.gain.setValueAtTime(vol, t + len - .12); g.gain.linearRampToValueAtTime(.0001, t + len + .1)} s.connect(g).connect(ac.destination); s.start(t, clip[n].at); if (len) s.stop(t + len + .12); return s} catch {return null}}
+// Bibliothèque : le morceau dépend de la difficulté de la série. 1 début, 2 milieu, 3 avant-dernière, 4 dernière série (200 BPM)
+const BIB = {1: [['m01', 'Allumage', 1953969], ['m02', 'Bitume', 1867765], ['m03', 'Premier sang', 1814400], ['m04', 'Sous pression', 1924364], ['m05', 'Pas de géant', 1840696]],
+ 2: [['m06', 'Acier', 1693440], ['m07', 'La meute', 1716324], ['m08', 'Rage froide', 1638813], ['m09', 'Colosse', 1671158], ['m10', 'Sans frein', 1587600], ['m11', 'Marteau', 1628308]],
+ 3: [['m12', 'Zone rouge', 1459862], ['m13', 'Titan', 1494212], ['m14', 'Plein gaz', 1443273], ['m15', 'Briseur', 1476837], ['m16', 'Dernier souffle', 1427056]],
+ 4: [['m17', 'Apocalypse', 1693440], ['m18', 'Rouge sang', 1693440], ['m19', 'Le démon', 1693440], ['m20', 'Jugement', 1693440]]}
+const LV = {}; for (const l in BIB) for (const [n] of BIB[l]) LV[n] = +l
+const boss = n => LV[n] === 4
+// Tirage au hasard : un morceau ne revient que quand tous ceux de son niveau sont passés, même d'une séance à l'autre
+let bag = get('mu-son', {})
+const head = l => {if (!bag[l]?.q?.length || bag[l].q.some(n => LV[n] !== l)) {const q = BIB[l].map(t => t[0]); for (let i = q.length - 1; i > 0; i--) {const j = Math.floor(Math.random() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]} if (q[0] === bag[l]?.p) q.push(q.shift()); bag[l] = {q, p: bag[l]?.p}} return bag[l].q[0]}
+const pull = l => {const n = head(l); bag[l] = {q: bag[l].q.slice(1), p: n}; put('mu-son', bag); setTimeout(() => kitchen(n)); return n}
+
+// Musiques toutes prêtes dans sons/ : longueur exacte de la boucle, en échantillons (le fichier a 0,25 s de marge de chaque côté)
+const LOOP = {menu2: 2419200, menu3: 2646000, menu4: 2268000, pause: 1380522}; for (const l in BIB) for (const [n, , k] of BIB[l]) LOOP[n] = k
+async function loadSon(n) {
+ const r = await fetch(`sons/${n}.mp3`); if (!r.ok) throw r.status
+ const b = await new OfflineAudioContext(2, 1, 44100).decodeAudioData(await r.arrayBuffer()), x = b.getChannelData(0); let e = 0; for (const v of x) e += v * v
+ let at = 0; if (n === 'decboss2') while (at < x.length && Math.abs(x[at]) < .02) at++ // le mp3 commence par un petit blanc
+ clip[n] = {b, at: at / b.sampleRate, rms: Math.sqrt(e / x.length)}}
+// Charge celui dont on a besoin d'abord, puis le prochain de chaque niveau. Les autres sortent de la mémoire du téléphone
+let need = [], cooking = false; const tried = {}
+function kitchen(first) {
+ if (!prefs.sound) return; const ME = prefs.menu === false ? [] : [MEN]; need = [...(fete ? [FT] : []), ...((run?.pre || run?.p === 'work' || run?.p === 'warm') && LV[run.sg] ? [run.sg] : []), first, ...(run ? [] : ME), PAU, 'decboss2', head(4), 'elan', 'victoire', head(2), head(3), head(1), 'triomphe', ...ME]
+ for (const n in clip) if ((LV[n] || isM(n)) && !need.includes(n) && n !== mus?.n && n !== run?.sg && n !== demo?.n) {delete clip[n]; delete tried[n]}
+ if (cooking) return; cooking = true; (async () => {let n; while (n = need.find(n => !tried[n])) {tried[n] = 1; try {await loadSon(n); tune()} catch (e) {jot('Son ' + n + ' pas chargé'); console.warn('Son', n, e); setTimeout(() => delete tried[n], 20000)}} cooking = false})()}
+// Écoute d'un morceau depuis le profil, 15 secondes
+let demo = null
+const first1 = () => head(1)
+// Une seule musique à la fois : tune() met celle qui correspond au moment
+let mus = null, cardK = null
+// Plus on avance dans l'exercice, plus ça monte. Une série lourde (8 reps ou moins) prend un cran de plus
+const lvS = (j, last, b) => {if (last) return 4; const x = dayAt(run?.D ?? route().D)?.x[b], g = goal(x?.r || 10), f = x?.s > 2 ? j / (x.s - 2) : .5; return Math.min(3, Math.round(1 + 2 * Math.min(1, f)) + (!g.t && g.hi <= 8 ? 1 : 0))}
+// Pendant une série, le morceau tiré reste le même jusqu'au bout. Sinon : celui qui viendra
+const track = (j, last, b) => {if (run?.p === 'work') ({j, last, b} = run); const l = lvS(j, last, b); if (run?.p === 'work') {if (run.sk !== run.t || !LV[run.sg]) {run.sk = run.t; run.sg = pull(l)} return run.sg} if (run?.p === 'warm') {if (run.sk !== run.t || !LV[run.sg]) {run.sk = run.t; run.sg = pull(1)} return run.sg} return calm() && LV[run.sg] ? run.sg : head(l)}
+let cm = null
+const cardT = (t, m) => {if (cm?.t !== t || cm.m !== m) cm = {t, m, n: pull(2)}; return cm.n}
+// Pause : le même thème continue, étouffé et plus bas, puis il repart à fond avec la série
+// Pendant la pause : « Tension » (sons/pause.mp3). Tant qu'il n'est pas chargé, le thème de la série continue en sourdine
+const PAU = 'pause', muf = n => n !== PAU && calm()
+const calm = () => run?.p === 'rest' || run?.p === 'wrest', CALM = [.42, 1100], volM = m => m.v * (m.calm ? CALM[0] : 1)
+// Musique du menu : partout sauf pendant le décompte, une série, une pause ou le cardio. App visible, et une fois le son autorisé par un premier appui
+const MENS = [['menu2', 'Vestiaire'], ['menu3', 'Minuit'], ['menu4', 'Lever du jour']], isM = n => MENS.some(m => m[0] === n)
+let MEN = ''
+const newMen = () => {const L = MENS.map(m => m[0]).filter(n => n !== bag.men); MEN = bag.men = L[Math.floor(Math.random() * L.length)]; put('mu-son', bag)}
+newMen()
+const inEx = () => /^(exo|chauf)$/.test(route().r)
+// La danse cachee : 5 appuis sur le personnage (avatar.js), 2 minutes de danse avec un morceau accelere, puis retour a la normale. 5 nouveaux appuis l'arretent
+const FT = 'm10', FV = 1.25, FBPM = 160
+let fete = 0
+const finF = () => {if (!fete) return; fete = 0; window.muDanse = null; hush(); tune(); kitchen(first1())}
+window.muFete = () => {if (fete) {finF(); return window.muHop?.()} if (run || cd || !$('intro').hidden) return; fete = Date.now() + 12e4; window.muDanse = {t0: performance.now(), bpm: FBPM * FV}; jot('Danse cachée'); kitchen(FT); tune()}
+const menN = () => fete && clip[FT] ? FT : prefs.menu !== false && clip[MEN] ? MEN : ''
+const menuOn = () => prefs.sound && !!menN() && !run && !cd && !restEnd && !document.hidden && ac?.state === 'running' && !(cardK && log(cardK).cardio.start)
+document.addEventListener('visibilitychange', () => tune())
+document.addEventListener('click', () => {if (!ac && prefs.sound && prefs.menu !== false) wake()}, true)
+function wanted() {
+ if (demo && !run && !cd) {if (Date.now() < demo.end) return prefs.sound ? demo.n : null; demo = null; if (route().r === 'sons') draw()}
+ if (menuOn()) return menN()
+ if (!prefs.sound || prefs.music === false || cd && !cd.go) return null
+ if (run?.pre) {if (run.sk !== run.i || !LV[run.sg]) {run.sk = run.i; run.sg = pull(1)} return run.sg}
+ if (run) return run.p === 'work' || run.p === 'warm' ? track(run.j, run.last, run.b) : calm() ? clip[PAU] ? PAU : track(run.j, false, run.b) : null
+ if (cardK) {const c = log(cardK).cardio, C = dayK(cardK).c, s = secs(c); if (c.start && s < C.m * 60) return cardT(c.start, Math.floor(s / 60))}
+ return null}
+function hush() {if (!mus) return; try {const t = ac.currentTime, g = mus.g.gain; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(.0001, t + .25); mus.s.stop(t + .3)} catch {} mus = null}
+function tune() {
+ const w = wanted(), c = cardK && log(cardK).cardio; awake(!!run || !!w && w !== MEN || restEnd > 0 || !!c?.start && secs(c) < dayK(cardK).c.m * 60); if (mus && (mus.w !== w || boss(w) && mus.n !== w && clip[w])) hush(); if (mus && mus.calm !== muf(mus.n)) {mus.calm = muf(mus.n); try {const t = ac.currentTime, g = mus.g.gain, f = mus.f.frequency; for (const [q, v] of [[g, volM(mus)], [f, mus.calm ? CALM[1] : 20000]]) {q.cancelScheduledValues(t); q.setValueAtTime(q.value, t); q.linearRampToValueAtTime(v, t + .8)}} catch {}}
+ if (!w || mus) return
+ const n = clip[w] || demo ? w : Object.keys(clip).filter(t => LV[t]).sort((p, q) => Math.abs(LV[p] - LV[w]) - Math.abs(LV[q] - LV[w]))[0]; if (!clip[n]) return // pas encore prêt : un autre morceau, le plus proche en intensité
+ try {wake(); const fe = fete && n === FT; const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime, z = boss(n), v = n === PAU ? 1 : fe ? Math.min(.55, .1 / clip[n].rms) : isM(n) ? Math.min(.45, .075 / clip[n].rms) : Math.min(z ? .95 : .7, (z ? .2 : .15) / clip[n].rms); s.buffer = clip[n].b; s.loop = true; if (fe) {s.playbackRate.value = FV; window.muDanse.t0 = performance.now() + 1e3 * (ac.outputLatency || 0)} s.loopStart = .1; s.loopEnd = .1 + LOOP[n] / 44100; const f = ac.createBiquadFilter(), q = muf(n), V = q ? v * CALM[0] : v; f.type = 'lowpass'; f.Q.value = .5; f.frequency.value = q ? CALM[1] : 20000; if (n === PAU) {f.type = 'highshelf'; f.frequency.value = 300; f.gain.value = 8} // les graves ne passent pas sur un haut-parleur de téléphone
+  g.gain.setValueAtTime(z ? V : V * .45, t); g.gain.linearRampToValueAtTime(V, t + 1.3); s.connect(f).connect(g).connect(ac.destination); s.start(0, .25); mus = {s, g, f, w, v, n, calm: q}; jot('Musique ' + n); if (demo?.n === n) {demo.end = Date.now() + 15000; draw()}} catch {}}
+// Garde l'écran allumé pendant l'effort, si le téléphone l'accepte
+let lock = null, asking = false
+function awake(on) {
+ if (!on) {try {lock?.release()} catch {} lock = null; return} if (lock || asking || document.hidden) return; asking = true
+ try {navigator.wakeLock.request('screen').then(w => {lock = w; asking = false; w.onrelease = () => {if (lock === w) lock = null}}, () => setTimeout(() => asking = false, 15000))} catch {}}
+// Voix du coach : elle passe par-dessus la musique, qui baisse le temps du conseil
+const vox = () => prefs.sound && prefs.voice !== false
+let dk
+const duck = on => {clearTimeout(dk); if (on) dk = setTimeout(duck, 9000); if (!mus) return; try {const g = mus.g.gain, t = ac.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(volM(mus) * (on ? .3 : 1), t + .25)} catch {}}
+const mute = () => {try {speechSynthesis.cancel()} catch {} duck()}
+function coachSay(t) {
+ if (!vox()) return
+ try {const v = new SpeechSynthesisUtterance(t), L = speechSynthesis.getVoices().filter(z => /^fr[-_]FR/i.test(z.lang)); v.lang = 'fr-FR'; v.rate = 1.05; const b = L.find(z => /premium|enhanced|natural|google/i.test(z.name)); if (b) v.voice = b
+  v.onend = v.onerror = () => duck(); speechSynthesis.cancel(); duck(1); speechSynthesis.speak(v)} catch {duck()}}
+// Un conseil à 5, 17, 30, 44 et 60 s. Chaque série commence par un autre, et un conseil en retard est sauté
+const WHEN = [5, 17, 30, 44, 60]
+function cue() {
+ const C = CUE[info(exOf())?.[0]], s = (Date.now() - run.t) / 1000; if (!C) return; if (run.ct !== run.t) {run.ct = run.t; run.cn = 0}
+ while (s >= WHEN[run.cn]) {const n = run.cn++; if (s < WHEN[n] + 4) {const c = C[(n + run.j) % C.length]; if ($('cap')) $('cap').textContent = '« ' + c + ' »'; coachSay(c)}}}
+let cd = null
+const stopCount = () => {if (!cd) return; clearInterval(cd.i); try {cd.m?.stop()} catch {} cd = null; $('count').hidden = true}
+function count(name, done, last) {
+ stopCount(); wake(); if (prefs.sound && !clip.commencer || vox()) speak(''); restEnd = 0; restTick(); let was = 6; const t0 = performance.now(), hard = last && clip.decboss2, m = hard ? play('decboss2', .8, 5) : play('decompte', .62, 5)
+ $('count').className = last ? 'boss' : ''; $('cn').textContent = name + (last ? ' : dernière série' : ''); $('cx').className = ''; $('cq').hidden = false; $('count').hidden = false; $('cq').focus()
+ const step = () => {
+  const t = (performance.now() - t0) / 1000, n = 5 - Math.floor(t); $('ca').style.strokeDashoffset = Math.min(100, t * 20)
+  if (n === was || was === 0) {if (was === 0 && t > 6.2) stopCount(); return} was = Math.max(0, n)
+  const x = $('cx'); x.classList.remove('pop'); void x.offsetWidth; x.classList.add('pop')
+  if (n > 0) {x.textContent = n; if (!hard) son('tic'); if (last) try {navigator.vibrate?.(60 + 40 * (5 - n))} catch {}} else {cd.go = 1; x.textContent = 'Commencer !'; x.classList.add('txt'); $('cq').hidden = true; if (!play('commencer', 1)) {son('on'); if (prefs.sound) speak(last ? 'Commencer ! Dernière série, donne tout !' : 'Commencer !')}; try {navigator.vibrate?.(300)} catch {} done()}}
+ cd = {m, i: setInterval(step, 40)}; step(); tune()}
+const beep = () => {son('bip'); try {navigator.vibrate?.([200, 100, 200])} catch {}}
+function say(t, fn) {$('ut').textContent = t; undoFn = fn; $('ub').hidden = !fn; $('undo').hidden = false; clearTimeout(ut); ut = setTimeout(() => $('undo').hidden = true, 7000)}
+// late : la pause est finie depuis longtemps (téléphone verrouillé), on attend un appui au lieu de lancer la série
+let late = false, dayN = now0()
+function restTick() {const r = Math.ceil((restEnd - Date.now()) / 1000); if (restEnd && r <= 0) {late = r < -45; restEnd = 0; if (!late) beep()} $('rest').hidden = !restEnd || !!run; if (restEnd) $('rt').textContent = 'Repos ' + mmss(r)}
+const bravo = was => {const w = was < .999 && pct(route().D) > .999; if (!run || !play(run.last ? 'triomphe' : 'victoire', .75)) son(w ? 'win' : 'on'); window.muHop?.(); if (w) up = 'Séance terminée, bravo ! ' + up; if (!run) news()}
+const news = () => {if (up) say(up.trim(), null); up = ''}
+setInterval(() => {
+ if (fete && (Date.now() > fete || run || cd)) {const j = !run && !cd; finF(); if (j) window.muHop?.()}
+ restTick(); runTick(); heal(); tune(); devTick(); const R = route()
+ if (dayN !== now0() && !run && !cd && !document.querySelector('dialog[open]')) {dayN = now0(); lvl = null; lv(); draw()} // minuit : l'app passe au jour suivant
+ if ($('clk') && $('clk').textContent !== clockT()) $('clk').textContent = clockT()
+ for (const k in logs) {const c = logs[k].cardio; const t = secs(c) - dayK(k).c.m * 60; if (c.start && !c.rung && t >= 0) {c.rung = 1; if (t < 60) beep(); put('mu-logs', logs)}}
+ if (R.r === 'exo' && $('ct')) {const c = log(key(R.D)).cardio, C = dayAt(R.D).c, s = secs(c); if (c.start) {$('ct').textContent = mmss(s); $('cb').style.width = Math.min(100, s / C.m / .6) + '%'; $('kc').textContent = Math.round(kcalOf(c, C)) + ' kcal'}}}, 500)
+
+// Mode développeur : journal, bouton Bug, et séance d'essai qui n'enregistre rien
+const VER = 'Android 1.3, 31/12 01 h'
+const jour = get('mu-jour', []); let jT, fast = true, fps = 0
+const jot = t => {const l = jour[jour.length - 1]; if (l?.[1] === t && Date.now() - l[0] < 1500) return; jour.push([Date.now(), String(t).slice(0, 160)]); if (jour.length > 150) jour.splice(0, jour.length - 150); clearTimeout(jT); jT = setTimeout(() => put('mu-jour', jour), 400)}
+const sndT = () => `son ${!prefs.sound ? 'désactivé' : !ac ? 'pas démarré' : ac.state === 'running' ? 'actif' : 'coupé (' + ac.state + ')'}, ${mus ? `${mus.n}${mus.calm ? ' en sourdine' : ''}` : 'pas de musique'}`
+const momT = () => run ? `${{ready: 'décompte', work: 'série', rest: 'pause', warm: 'série légère', wrest: 'pause légère'}[run.p] || run.p || 'échauffement'}${run.j === undefined ? '' : ' ' + (run.j + 1)}${run.last ? ' (dernière)' : ''}` : 'page ' + (location.hash.slice(1) || 'accueil')
+addEventListener('error', e => jot(`ERREUR ${e.message || 'inconnue'} ligne ${e.lineno || '?'}`)); addEventListener('unhandledrejection', e => jot('ERREUR ' + (e.reason?.message || e.reason)))
+document.addEventListener('visibilitychange', () => jot(document.hidden ? 'App cachée ou écran verrouillé' : 'App de retour'))
+addEventListener('hashchange', () => jot('Page ' + location.hash.slice(1)))
+document.addEventListener('click', e => {const b = e.target.closest?.('button'); if (b) jot('Appui ' + (Object.entries(b.dataset).map(d => d.join(' ')).join(' ') || b.id || 'bouton'))}, true)
+// Essai : on travaille sur une copie. Rien ne part sur l'appareil ni sur le compte, et la sortie remet tout
+function sbOn() {
+ if (sb) return true; if (!ready && window.claude?.use) {say('Attends que tes données soient chargées', null); return false}
+ quit(); stopCount(); restEnd = 0; undoFn = null; sb = {d: JSON.stringify([plan, logs]), m: {}, miss: null}; plan = copy(plan); logs = copy(logs); jot('Essai commencé'); return true}
+function sbOff() {
+ if (!sb) return; quit(); stopCount(); const {d, miss} = sb; sb = null; [plan, logs] = JSON.parse(d); put('mu-prefs', prefs); restEnd = 0; cardK = null; undoFn = null; $('undo').hidden = true; late = false; up = ''
+ if (miss && take(miss)) {put('mu-plan', plan); put('mu-logs', logs)} lvl = null; lv(); paint(); jot('Essai terminé'); draw(); restTick(); tune(); if (dirty.size) flush()}
+function tryRun(last) {
+ wake() // le son doit démarrer pendant l'appui, sinon certains téléphones le bloquent
+ if (!sbOn()) return; const D = plan.days[today()].x.length ? today() : plan.days.findIndex(d => d.x.length); if (D < 0) return say('Ajoute d\'abord un exercice à ta semaine', null)
+ sem(); off = 0; const k = key(D), x = dayK(k).x[0], l = mut(k); l.sets[x.id] = Array.from({length: x.s}, (_, i) => ({k: '', r: '', d: last && i < x.s - 1})); setWarm(k, '_', 98); setWarm(k, x.id, 9); location.hash = `exo-${D}-0`; setTimeout(serie, 80)}
+function trySim(tired) {
+ if (!sbOn()) return; const X = coX().filter(x => !goal(x.r).t).slice(0, 4); if (X.length < 3) return say('Il faut au moins 3 exercices dans ta semaine', null)
+ logs = {}; plan.co = {}; [17, 10, 3].forEach((n, i) => {const k = iso(shift(new Date(), -n)); logs[k] = {sets: Object.fromEntries(X.map(x => [x.id, [1, 2, 3].map(() => ({k: '40', r: tired && i === 2 ? '6' : '10', d: true, q: 1}))])), cardio: {sec: 0, start: 0}, at: Date.now(), p: copy(plan.days[dow(k)])}}); lvl = null; lv(); go('coach')}
+const jourT = () => [`MonFit ${VER}`, navigator.userAgent, `Écran ${innerWidth} x ${innerHeight}, ${fps} images/s`, `${momT()}, ${sndT()}`, `Musique ${prefs.music === false ? 'non' : 'oui'}, voix ${prefs.voice === false ? 'non' : 'oui'}`, ...jour.slice(-100).map(([t, x]) => new Date(t).toLocaleString('fr-FR', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit'}) + ' ' + x)].join('\n')
+const DV = {
+ sb() {if (sb) sbOff(); else if (sbOn()) {draw(); say('Essai en cours : rien n\'est enregistré', null)}}, fast() {fast = !fast; draw()}, un() {tryRun(false)}, der() {tryRun(true)}, bloc() {trySim(false)}, fat() {trySim(true)},
+ cut() {if (!ac) return say('Lance d\'abord un son', null); jot('Test : son coupé exprès'); ac.suspend(); say('Son coupé. En séance, il doit revenir tout seul', null)}, fix() {renew(); son('on'); say('Son redémarré', null)},
+ bug() {jot(`BUG SIGNALÉ : ${momT()}, ${sndT()}, ${fps} images/s`); const b = $('dvB'); b.textContent = 'Noté'; setTimeout(() => b.textContent = 'Bug', 1500)},
+ copy() {const T = jourT(), no = () => {$('dvT').hidden = false; $('dvT').value = T; $('dvT').select(); say('Copie le texte affiché', null)}; try {navigator.clipboard.writeText(T).then(() => say('Journal copié. Envoie-le à celui qui t\'a donné l\'appli', null), no)} catch {no()}},
+ clr() {jour.length = 0; put('mu-jour', jour); draw()}}
+const dvp = n => {wake(); if (!play(n, .8)) say('Ce son n\'est pas encore chargé', null)}
+const dvb = (id, t) => `<button data-dv="${id}" id="dv-${id}">${t}</button>`
+V.dev = () => `<div class="row bk"><button class="ic" data-go="profil" aria-label="Retour">${ic('back')}</button><span class="soft">Version ${VER}</span></div>${big('Tests')}
+<h2>Séance d'essai</h2><p class="soft">${sb ? 'Essai en cours sur une copie. Quand tu quittes, tout redevient comme avant.' : 'Tu peux tout toucher : rien n\'est enregistré.'}</p><div class="acts"><button data-dv="sb" id="dv-sb" aria-pressed="${!!sb}">${sb ? 'Quitter l\'essai' : 'Commencer un essai'}</button></div>
+<div class="acts">${dvb('un', 'Lancer une série')}${dvb('der', 'Lancer la dernière série')}${dvb('bloc', 'Simuler un blocage')}${dvb('fat', 'Simuler la fatigue')}</div><button class="tog" data-dv="fast" id="dv-fast" role="switch" aria-checked="${fast}"><span>Pauses de 5 secondes en essai</span><i></i></button>
+<h2>Son</h2><p class="soft" id="dvS">${esc(sndT())}</p><div class="acts">${[['decompte', 'Décompte'], ['decboss2', 'Décompte boss'], ['commencer', 'Commencer'], ['victoire', 'Série finie'], ['triomphe', 'Boss vaincu']].map(([n, t]) => `<button data-dp="${n}" id="dp-${n}">${t}</button>`).join('')}</div><div class="acts">${dvb('cut', 'Couper le son exprès')}${dvb('fix', 'Redémarrer le son')}</div>
+<h2>Journal</h2><p class="soft">Il reste sur ton appareil. Quand il y a un bug, copie-le et envoie-le à celui qui t\'a donné l\'appli.</p><div class="acts">${dvb('copy', 'Copier le journal')}${dvb('clr', 'Vider')}</div><textarea id="dvT" hidden readonly rows="6" aria-label="Journal à copier" style="width:100%;margin-top:12px;background:var(--card);color:#fff;border:0;border-radius:14px;padding:12px;font:13px monospace"></textarea>
+<div style="margin-top:16px">${jour.length ? jour.slice(-25).reverse().map(([t, x]) => `<p class="soft" style="font-size:14px;margin:0 0 6px;overflow-wrap:anywhere${/ERREUR|BUG|bloqué|coupé/.test(x) ? ';color:#ffb454' : ''}">${new Date(t).toLocaleTimeString('fr-FR')} ${esc(x)}</p>`).join('') : '<p class="soft">Rien pour l\'instant.</p>'}</div>`
+// Barre d'état et bouton Bug, visibles aussi pendant une série
+const dvE = document.createElement('div'); dvE.style.cssText = 'position:fixed;inset:0;z-index:90;pointer-events:none'; dvE.hidden = true
+dvE.innerHTML = '<p id="dvL" style="position:absolute;top:var(--sat,0);left:0;right:0;padding:2px 8px;font-size:12px;line-height:15px;text-align:center;background:#0a0713d9;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></p><button data-dv="bug" id="dvB" style="position:absolute;right:0;top:40%;min-height:44px;padding:0 12px;border-radius:14px 0 0 14px;background:#ffb454;color:#1a0a45;font-weight:700;pointer-events:auto">Bug</button>'
+document.body.append(dvE)
+let fN = 0, fT = 0
+const fLoop = t => {if (dvE.hidden) {fT = 0; return} if (!fT) {fT = t; fN = 0} fN++; if (t - fT >= 1000) {fps = Math.round(fN * 1000 / (t - fT)); fT = t; fN = 0} requestAnimationFrame(fLoop)}
+const devTick = () => {const on = !!(prefs.dev || sb); if (on === dvE.hidden) {dvE.hidden = !on; if (on) requestAnimationFrame(fLoop)} if (!on) return; $('dvL').textContent = `${sb ? 'ESSAI, rien n\'est enregistré · ' : ''}${sndT()} · ${fps} i/s`; if ($('dvS')) $('dvS').textContent = sndT()}
+
+// ---------- Programme sur mesure : des règles fixes, aucun envoi, aucune IA ----------
+// o = {sex, age, cm, kg, goal: muscle|perte|force|forme, lvl: 0-2, days: 2-6, place: salle|halt|rien, pain: ''|dos|genoux|epaules}
+const HOME = {halt: W1('push kpush drdl gob lunge orow dbc hammer kick sohp side front rear bridge heel air wlunge sup plank crunch leg climb'), rien: W1('push kpush air wlunge bridge heel sup plank crunch leg climb')}
+const PAIN = {dos: W1('squat rdl drdl row ohp rear leg sup crunch gob'), genoux: W1('squat press lunge gob lext air wlunge climb'), epaules: W1('bench incl dbb dips ohp sohp side front push kpush pull fly close skull climb')}
+// Poids de départ, en part du poids du corps : homme débutant, 10 reps faciles. Haltères : poids d'un seul
+const LOAD = {bench: .38, incl: .12, dbb: .13, chest: .32, fly: .1, rope: .14, skull: .15, close: .32, kick: .035, squat: .45, press: .8, lunge: .08, gob: .16, lext: .28, rdl: .42, drdl: .14, hip: .45, lcurl: .22, calf: .4, calfs: .28, lat: .4, row: .36, seat: .38, orow: .15, face: .13, curl: .18, dbc: .075, hammer: .08, preach: .13, cabc: .13, ohp: .23, sohp: .09, side: .035, front: .035, rear: .035, rfly: .045}
+const LOWER = W1('squat press lunge gob lext rdl drdl hip lcurl calf calfs')
+function startKg(id, o) {
+ if (!LOAD[id]) return 0; const m = o.cm / 100, w = Math.min(o.kg, 27 * m * m), low = LOWER.includes(id)
+ const v = w * LOAD[id] * (o.sex === 'f' ? low ? .75 : .55 : 1) * [1, 1.3, 1.65][o.lvl] * (o.age < 18 ? .8 : o.age >= 65 ? .7 : o.age >= 50 ? .85 : 1) * (o.goal === 'force' ? 1.1 : 1)
+ const i = LIB.find(l => l[0] === id)[8]; return Math.max(i, Math.floor(v / i) * i)}
+// Une barre vide pèse déjà 20 kg : trop lourd au départ, on prend une autre version
+// Tractions, dips, pompes : on ne suppose pas que tout le monde sait les faire. La réponse de la personne passe toujours en premier
+const SKILL = W1('pull dips push'), canDo = (id, o) => o.can?.[id] ?? (id === 'push' ? o.sex !== 'f' || o.lvl > 0 : o.sex !== 'f' && o.lvl > 0)
+const okX = (id, o) => !(SKILL.includes(id) && !canDo(id, o)) && !(id === 'kpush' && canDo('push', o)) && !!id && (!HOME[o.place] || HOME[o.place].includes(id)) && !PAIN[o.pain]?.includes(id) && !(BAR.includes(id) && startKg(id, o) < 20) && !(o.lvl === 0 && id === 'skull') && !(o.age >= 60 && id === 'climb')
+const okNow = id => !plan.ob || okX(id, plan.ob)
+// Rôles : le premier exercice possible gagne. Débutant : machines et haltères d'abord
+const ROLE = {
+ cu1: ['press gob squat air', 'squat press gob air'], cu2: ['gob lunge lext wlunge air', 'lunge press lext wlunge air'], cu3: ['lext lunge wlunge', 'lext lunge wlunge'],
+ is1: ['hip drdl rdl bridge lcurl', 'rdl hip drdl bridge lcurl'], is2: ['lcurl bridge hip drdl', 'lcurl hip bridge drdl'],
+ pe1: ['chest dbb push kpush', 'bench dbb chest push kpush'], pe2: ['dbb incl fly push kpush', 'incl dbb fly push kpush'], pe3: ['fly', 'fly chest'],
+ do1: ['pull lat orow sup', 'pull lat orow sup'], do2: ['seat orow row sup', 'row seat orow sup'], do3: ['orow seat', 'seat orow'],
+ ep1: ['sohp ohp', 'ohp sohp'], ep2: ['side rfly rear face', 'side rfly rear face'], ep3: ['face rfly rear', 'face rfly rear'],
+ bi1: ['dbc cabc curl', 'curl dbc cabc'], bi2: ['hammer cabc', 'hammer preach'], tr1: ['dips rope kick', 'dips rope kick'], tr2: ['kick rope', 'skull rope kick'],
+ fe: ['hip bridge drdl lunge gob wlunge', 'hip bridge drdl lunge gob wlunge'], ha: ['side orow dbb rfly push kpush', 'side orow incl rfly push kpush'],
+ mo: ['calfs calf heel', 'calf calfs heel'], ab1: ['plank crunch', 'plank crunch'], ab2: ['crunch leg plank', 'leg crunch plank']}
+const DAY = {
+ fa: ['Corps entier A', 'squat', 'cu1 pe1 do1 is2 ep2 ab1'], fb: ['Corps entier B', 'squat', 'is1 do2 pe2 cu2 bi1 ab2'], fc: ['Corps entier C', 'squat', 'cu2 ep1 do1 is1 tr1 mo ab1'],
+ ha: ['Haut du corps A', 'push', 'pe1 do1 ep1 do2 tr1 bi1'], hb: ['Haut du corps B', 'push', 'do2 pe2 do1 ep2 bi2 tr2'], ba: ['Bas du corps A', 'squat', 'cu1 is1 cu3 mo ab1'], bb: ['Bas du corps B', 'squat', 'is1 cu2 is2 mo ab2'],
+ pu: ['Pecs, épaules, triceps', 'push', 'pe1 ep1 pe2 ep2 tr1 tr2'], ti: ['Dos et biceps', 'curl', 'do1 do2 ep3 bi1 bi2 ab1'], ja: ['Jambes', 'squat', 'cu1 is1 cu3 is2 mo ab2'],
+ pv: ['Pecs, épaules, triceps B', 'push', 'pe2 ep1 pe3 ep2 tr2 tr1'], tj: ['Dos et biceps B', 'curl', 'do2 do1 ep3 bi2 bi1 ab2'], jb: ['Jambes B', 'squat', 'is1 cu2 is2 cu3 mo ab1'], ca: ['Cardio', 'run', '']}
+const SPLIT = [['fa fb', 'fa fb fc', 'fa fb ca fc', 'fa ca fb ca fc', 'fa ca fb ca fc ca'], ['fa fb', 'fa fb fc', 'ha ba hb bb', 'ha ba ca hb bb', 'ha ba ca hb bb ca'], ['fa fb', 'ha ba fc', 'ha ba hb bb', 'ha ba pu ti ja', 'pu ti ja pv tj jb']]
+const PLACE = {2: [0, 3], 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 4, 5], 6: [0, 1, 2, 3, 4, 5]}
+const GOALS = {muscle: ['Prendre du muscle', 'Des charges qui montent petit à petit'], perte: ['Perdre du poids', 'Muscu et plus de cardio'], force: ['Devenir plus fort', 'Peu de reps, plus lourd'], forme: ['Être en forme', 'Un peu de tout, sans se cramer']}
+// L'objectif vraiment suivi : pas de perte de poids pour un mineur ou quelqu'un de déjà mince, pas de très lourd trop jeune ou trop tôt
+const trueGoal = o => {const b = o.kg / (o.cm / 100) ** 2; return o.goal === 'perte' && (o.age < 18 || b < 20) ? 'forme' : o.goal === 'force' && (o.age < 16 || o.age >= 65) ? 'muscle' : o.goal}
+function repsOf(id, o, g) {
+ const big = BIG.includes(id) || W1('gob lunge drdl orow seat').includes(id), l = o.lvl, mild = o.age >= 60 || o.age < 16
+ if (id === 'plank') return [['20 s', '30 s', '45 s'][l], 45]; if (id === 'climb') return ['20 s', 45]
+ if (id === 'push') return [['5-8', '8-12', '12-15'][l], 75]; if (id === 'kpush') return [['6-10', '8-12', '12-15'][l], 60]; if (id === 'pull') return [['3-5', '4-6', '6-10'][l], 120]; if (id === 'dips') return ['6-10', 90]; if (id === 'leg') return ['8-12', 60]
+ if (W1('air wlunge bridge heel sup crunch').includes(id)) return [l ? '15-20' : '10-15', 45]
+ let r = {muscle: ['8-12', '12-15', 90, 60], perte: ['10-12', '12-15', 60, 45], force: [['8-10', '5-8', '4-6'][l], '8-12', 150, 75], forme: ['10-12', '12-15', 75, 45]}[g]
+ if (mild) r = ['10-12', '12-15', 90, 60]; if (g === 'force' && big && !mild && !BAR.includes(id) && id !== 'press') r = ['8-10', '', 90]; return big ? [r[0], r[2]] : [r[1], r[3]]}
+function setsFor(id, o, g) {const big = BIG.includes(id) || id === 'seat'; return Math.max(2, (o.lvl === 0 ? big ? 3 : 2 : o.lvl === 1 ? 3 : big ? 4 : 3) - (o.age >= 65 && o.lvl ? 1 : 0))}
+const cardioOf = (o, g, solo) => {
+ let m = solo ? 30 : {muscle: 10, force: 10, forme: 20, perte: 25}[g]; if (o.lvl === 0 && m > 20 && !solo) m = 20
+ if (o.place === 'salle') {const c = mkc('walk', m); c.g = o.lvl === 0 || o.age >= 60 || o.pain ? 5 : 10; c.v = 4.5; return c}
+ return {k: 'walk', n: 'Marche rapide', m, v: 5.5, g: 0, c: 'Dehors ou sur place. Tu dois souffler un peu, mais pouvoir encore parler.'}}
+function program(o, at = today()) {
+ const g = trueGoal(o), kinds = W1(SPLIT[o.place === 'rien' || o.pain === 'epaules' && o.place !== 'salle' ? 0 : o.lvl][o.days - 2]), days = Array.from({length: 7}, () => ({f: 'Repos', m: 'idle', c: {...cardioOf(o, g), off: true}, x: []})), used = {}, st = {}, src = {}
+ kinds.forEach((k, n) => {
+  const [f, m, base] = DAY[k], roles = base && base + (o.foc === 'bas' && /^[fbj]/.test(k) ? ' fe' : o.foc === 'haut' && !/^[bj]/.test(k) ? ' ha' : ''), D = (at + PLACE[o.days][n]) % 7, x = [], on = new Set()
+  for (const r of roles ? W1(roles) : []) {
+   const c = W1(ROLE[r][+(o.lvl > 0)]).filter(i => okX(i, o) && !on.has(i)); if (!c.length) continue; const was = x.length
+   put1(c.reduce((a, b) => (used[b] || 0) < (used[a] || 0) - (/^(cu1|is1|pe1|do1|do2|ep1)$/.test(r) ? 1 : 0) ? b : a)); if (r === 'fe' || r === 'ha') x[was].keep = 1}
+  function put1(id) {const [reps, rest] = repsOf(id, o, g); on.add(id); used[id] = (used[id] || 0) + 1; x.push({...mkx(LIB.find(l => l[0] === id)), s: setsFor(id, o, g), r: reps, t: rest}); const kg = startKg(id, o); if (kg) st[id] = kg}
+  // Peu de choix (matériel, douleur) : on complète avec ce qui a le moins servi
+  if (roles && x.length < 5) for (const id of LIB.map(l => l[0]).filter(i => (HOME[o.place] || W1('hip rdl lcurl calfs calf plank leg crunch face side')).includes(i) && okX(i, o) && !on.has(i) && (!/^[bj]/.test(k) || LOWER.includes(i) || W1('air wlunge bridge heel plank crunch leg').includes(i))).sort((a, b) => (used[a] || 0) - (used[b] || 0))) {if (x.length > 4) break; put1(id)}
+  const ca = cardioOf(o, g, !x.length); if (o.short && x.length) ca.m = Math.min(ca.m, 10)
+  days[D] = {f: k === 'ca' ? o.place === 'salle' ? 'Marche inclinée' : 'Marche rapide' : f, m, c: ca, x: advise(x).x}
+  // Séance trop longue : on enlève les derniers petits exercices
+  while (estMin(days[D]) > (o.short ? 40 : 80) && days[D].x.length > (o.short ? 3 : 4)) {const L = days[D].x, i = L.findLastIndex(z => !BIG.includes(z.id) && !z.keep); L.splice(i < 0 ? L.length - 1 : i, 1)}
+  // Changements demandés à la main pendant la proposition
+  const L = days[D].x; for (let i = L.length - 1; i >= 0; i--) {
+   const q = n + '|' + L[i].id, w = o.sw?.[q]; delete L[i].keep; let id = L[i].id
+   if (w === 0 && L.length > 1) {L.splice(i, 1); continue}
+   if (w && okX(w, o) && !L.some(z => z.id === w)) {const [r, t] = repsOf(w, o, g); L[i] = {...mkx(LIB.find(l => l[0] === w)), s: setsFor(w, o, g), r, t}; const kg = startKg(w, o); if (kg) st[w] = kg; id = w}
+   src[D + '|' + id] = q}
+  if (L.length) days[D].x = advise(L).x})
+ return {days, st, src, g, why: reasons(o, g, kinds, days)}}
+function reasons(o, g, kinds, days) {
+ const R = [], n = kinds.filter(k => k !== 'ca').length, c = kinds.length - n, full = kinds.filter(k => /^f/.test(k)).length === n, t = {0: 'Tu débutes', 1: 'Tu connais déjà', 2: 'Tu es confirmé'}[o.lvl].replace('confirmé', o.sex === 'f' ? 'confirmée' : 'confirmé')
+ R.push(`${t}, avec ${o.days} jours : ${full ? `tout le corps à chaque séance, c'est ce qui marche le mieux.` : 'chaque séance vise une zone, pour mieux récupérer.'}${c ? ` ${c > 1 ? c + ' jours' : 'Un jour'} de cardio pour laisser tes muscles se reposer.` : ''}`)
+ R.push({muscle: 'Pour le muscle : 8 à 12 reps, et un peu plus lourd dès que tu y arrives.', perte: 'Pour perdre du poids : pauses courtes et cardio à chaque séance.', force: o.lvl ? 'Pour la force : peu de reps, longues pauses.' : 'Pour la force : d\'abord bien apprendre le geste, puis plus lourd.', forme: 'Pour la forme : un peu de muscu et de cardio à chaque fois.'}[g])
+ if (g !== o.goal) R.push(o.goal === 'perte' ? 'Pas de perte de poids ici : à ton âge ou avec ton poids, être en forme passe d\'abord.' : 'Pas de charges très lourdes à ton âge : on construit du muscle d\'abord.')
+ if (o.pain) R.push(`J'ai retiré les exercices qui forcent sur ${{dos: 'ton dos', genoux: 'tes genoux', epaules: 'tes épaules'}[o.pain]}. Si ça fait mal, arrête et vois un médecin.`)
+ if (o.place === 'salle' && !canDo('pull', o) && o.pain !== 'epaules') R.push('Pas de tractions pour l\'instant : le tirage vertical travaille les mêmes muscles, au poids qu\'il te faut.')
+ if (days.some(d => d.x.some(x => x.id === 'kpush'))) R.push('Pompes sur les genoux pour commencer : même geste, moins lourd.')
+ if (o.place === 'rien') R.push('Sans matériel, le dos travaille moins : une barre de traction t\'aiderait.')
+ if (o.place !== 'rien') R.push('Les poids de départ sont légers exprès. Ajuste-les, le coach fait le reste.')
+ return R}
+
+// Film d'accueil : decors fixes et personnages image par image, dessines dans un seul canvas.
+// Pas de balise video : un iPhone en economie d'energie bloque la lecture automatique.
+const muFilm = (() => {
+ const P = [{n:"film-duo",d:4.2,h:1950,f:[24,690,880,1290],a:[{f:"film-duo-0",r:[428,750,416,586],w:374,v:527,c:6,n:24,p:1.35,e:0},{f:"film-duo-1",r:[0,662,500,836],w:450,v:752,c:6,n:24,p:0,e:2}]},{n:"film-squat",d:3.0,h:1400,f:[136,440,680,1096],a:[{f:"film-squat-0",r:[150,426,512,656],w:471,v:604,c:6,n:26,p:0.1,e:1}]},{n:"film-pull",d:2.95,h:1400,f:[200,330,720,1092],a:[{f:"film-pull-0",r:[292,322,338,774],w:338,v:774,c:7,n:26,p:0,e:0}]},{n:"film-run",d:2.98,h:1400,f:[226,420,800,1090],a:[{f:"film-run-0",r:[282,410,346,660],w:367,v:700,c:6,n:22,l:0.7462687}]},{n:"film-bench",d:3.0,h:1400,f:[110,450,770,1050],a:[{f:"film-bench-0",r:[132,446,444,398],w:444,v:398,c:6,n:26,p:0.1,e:1}]}], W = 900, S5 = x => x * x * x * (x * (6 * x - 15) + 10), S3 = x => x * x * (3 - 2 * x), c = document.createElement('canvas'), g = c.getContext('2d'), CUT = .16
+ let on = 0, raf = 0, last = 0, t = 0, i = 0, cw = 0, ch = 0, z0 = 0, z1 = 0, k = 1, vu = 0, fixe = null
+ // Animations reduites sur l'appareil : le film tourne (comme les exercices de l'app) mais sans le lent zoom
+ const still = () => window.muStill, calme = matchMedia('(prefers-reduced-motion: reduce)')
+ // Avancee d'une repetition (0 au depart, 1 au bout), meme rythme que les exercices de l'app
+ const rep = (t, e) => {
+  const G = [[.22, .9, .32, 1.4], [.3, 1.35, .18, .95], [.18, .95, .18, .95]][e], s = G[0] + G[1] + G[2] + G[3]; let p = (t % s + s) % s
+  if ((p -= G[0]) < 0) return 0; if (p < G[1]) return (e === 1 ? S3 : S5)(p / G[1]); if ((p -= G[1]) < G[2]) return 1; return 1 - (e ? S5 : S3)((p - G[2]) / G[3])}
+ const img = n => new Promise(r => {const m = new Image(); m.onload = () => (m.decode ? m.decode().catch(() => 0) : Promise.resolve()).then(() => r(m)); m.onerror = () => r(null); m.src = 'img/' + n + '.webp'})
+ // Une image nette tout de suite, puis le premier plan, les autres pendant qu'il tourne
+ async function load(id) {
+  img(P[0].n + '-a').then(m => {if (m && on === id && !P[0].im) {fixe = m; vu = 0; c.classList.add('ok'); draw()} window.muCharge?.('film')}); for (const p of P) {if (p.im) continue; const L = await Promise.all([img(p.n), ...p.a.map(a => img(a.f))]); if (on !== id) return; if (L.every(Boolean)) {p.im = L; if (p === P[0] || !raf) go()}}}
+ function size() {
+  const b = c.parentNode, h = b?.parentNode, q = s => h.querySelector(s)?.getBoundingClientRect(), r = b?.getBoundingClientRect(); if (!r?.width) return 0
+  const a = q('h1'), d = q('.bas p'), w = r.width, u = r.height; z0 = a ? a.bottom - r.top - 6 : u * .3; z1 = d ? d.top - r.top - 8 : u * .75; ch = u; cw = w
+  if (w > 600) {const f = P[0], s = Math.max(u / f.h, (z1 - z0) / (f.f[3] - f.f[1])); cw = Math.min(w, W * s)}
+  c.classList.toggle('m', cw < w - 1); k = Math.min(2, devicePixelRatio || 1); const X = Math.round(cw * k), Y = Math.round(ch * k); if (c.width !== X || c.height !== Y) {c.width = X; c.height = Y; c.style.width = cw + 'px'; c.style.height = ch + 'px'} return 1}
+ function plan(p, t, al) {
+  const [x0, y0, x1, y1] = p.f, s = Math.max(cw / W, ch / p.h, Math.min((z1 - z0) / (y1 - y0), cw / (x1 - x0))) * (1 + (calme.matches ? 0 : .05) * Math.max(0, t) / p.d), cl = (o, l, v) => Math.min(0, Math.max(v - l, o)), ox = cl(cw / 2 - (x0 + x1) / 2 * s, W * s, cw), oy = cl((z0 + z1) / 2 - (y0 + y1) / 2 * s, p.h * s, ch)
+  g.setTransform(k * s, 0, 0, k * s, k * ox, k * oy); g.globalAlpha = al; g.drawImage(p.im ? p.im[0] : fixe, 0, 0, W, p.h); if (!p.im) return
+  p.a.forEach((a, j) => {
+   const n = a.l ? Math.floor((t / a.l % 1 + 1) % 1 * a.n) : Math.round(Math.acos(1 - 2 * rep(t + a.p, a.e)) / Math.PI * (a.n - 1)), [x, y, w, h] = a.r
+   const q = 2 * w / a.w; g.drawImage(p.im[j + 1], n % a.c * a.w + 2, Math.floor(n / a.c) * a.v + 2, a.w - 4, a.v - 4, x + q, y + q, w - 2 * q, h - 2 * q)})}
+ function draw() {
+  const p = P[i]; if (!p.im && !fixe || !(vu++ % 20 ? cw : size())) return; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; plan(p, t, 1)
+  const q = next(); if (q !== i && t > p.d - CUT) plan(P[q], t - p.d, (t - p.d + CUT) / CUT)}
+ const next = () => {for (let j = 1; j <= P.length; j++) {const q = (i + j) % P.length; if (P[q].im) return q} return i}
+ function tick(ms) {
+  raf = 0; if (!c.isConnected) return off(); const dt = Math.min(.1, (ms - last) / 1000 || 0); last = ms; t += dt; if (t >= P[i].d) {t -= P[i].d; i = next()}
+  draw(); if (!still()) raf = requestAnimationFrame(tick)}
+ function go() {if (!raf && P[i].im && c.isConnected) {c.classList.add('ok'); raf = requestAnimationFrame(ms => {last = ms; tick(ms)})}}
+ // on : pose le canvas dans la page (elle peut etre redessinee sans casser le film) ; off : rend la memoire
+ function off() {on = vu = 0; cancelAnimationFrame(raf); raf = 0; t = i = 0; for (const p of P) p.im = null; fixe = null; c.classList.remove('ok'); c.width = c.height = 0; c.remove()}
+ addEventListener('resize', () => {vu = 0; if (on && !raf) draw()})
+ return {on(b) {vu = 0; b.prepend(c); if (on) return go(); on = Date.now(); load(on)}, off, at(q, s) {i = q; t = s; cancelAnimationFrame(raf); raf = 0; draw()}, P}})()
+// ---------- Intro : 8 écrans, puis le programme ----------
+const SKINS = ['#f3cfb3', '#e3b18f', '#c98f68', '#a16b49', '#8a5638', '#6b4028', '#4a2a1a', '#2f1a11'], SHIRTS = ['#26221f', '#f7f4ee', '#cf2f1b', '#2f55c8', '#7c3aed'], HAIRC = ['#15100d', '#4a2c1a', '#8a5a2c', '#d2a55a', '#efdcae', '#a63c1e', '#6b2a18', '#8d8a88']
+const HAIRS = {f: ['pony', 'long', 'ondule', 'carre', 'frange', 'boucle', 'tresse', 'tresses', 'bun', 'garconne', 'afro', 'taper'], m: ['taper', 'lisse', 'cote', 'arriere', 'boucles', 'milong', 'ras', 'afro', 'bun', 'bald']}
+const HNAME = {pony: 'Queue de cheval', bun: 'Chignon', afro: 'Afro', taper: 'Court crépu', bald: 'Crâne rasé', long: 'Long', ondule: 'Ondulé', carre: 'Carré', frange: 'Long avec frange', boucle: 'Long bouclé', tresse: 'Tresse', tresses: 'Deux tresses', garconne: 'Garçonne', lisse: 'Court lisse', cote: 'Raie de côté', arriere: 'En arrière', boucles: 'Bouclé', milong: 'Mi-long', ras: 'Très court'}
+// Traits du visage. '' = naturel, comme avant
+// Les images du mannequin gris, dans l'ordre de la planche img/gris-m.webp ou gris-f.webp : 8 par ligne, 88 x 96
+const GRIS = 'vis-0 vis-rond vis-carre vis-fin vis-coeur vis-long oeil-0 oeil-amande oeil-fins oeil-tombants oeil-grands sourcil-0 sourcil-fins sourcil-epais sourcil-arques sourcil-droits nez-0 nez-fin nez-large nez-petit nez-trousse nez-busque bouche-0 bouche-fine bouche-pulpeuse bouche-large bouche-petite barbe-0 barbe-rase barbe-courte barbe-longue barbe-bouc barbe-moustache det-taches det-grain det-joues det-liner hair-pony hair-long hair-ondule hair-carre hair-frange hair-boucle hair-tresse hair-tresses hair-bun hair-garconne hair-afro hair-taper hair-lisse hair-cote hair-arriere hair-boucles hair-milong hair-ras hair-bald acc-band acc-shades acc-studs acc-chain acc-tank acc-crown acc-watch acc-gloves acc-belt acc-cape acc-pads acc-aura acc-wings acc-halo sex-m sex-f'.split(' ')
+const IRISC = {brun: '#7a4a22', noir: '#2c1b13', noisette: '#a8863c', vert: '#6f9e55', bleu: '#7fb8e8', gris: '#adbecb'}, LIPS = {'': ['Naturelles'], nude: ['Nude', '#b9776a'], rose: ['Rose', '#d9707a'], corail: ['Corail', '#e2685a'], rouge: ['Rouge', '#b3182b'], prune: ['Prune', '#7a2440']}
+const TRAITS = {vis: {'': 'Naturel', rond: 'Rond', carre: 'Carré', fin: 'Fin', coeur: 'En cœur', long: 'Allongé'}, oeil: {'': 'Naturels', amande: 'Amande', fins: 'Fins', tombants: 'Tombants', grands: 'Grands'}, nez: {'': 'Naturel', fin: 'Fin', large: 'Large', petit: 'Petit', trousse: 'Retroussé', busque: 'Busqué'}, bouche: {'': 'Naturelle', fine: 'Fine', pulpeuse: 'Pulpeuse', large: 'Large', petite: 'Petite'}, sourcil: {'': 'Naturels', fins: 'Fins', epais: 'Épais', arques: 'Arqués', droits: 'Droits'}, barbe: {'': 'Aucune', rase: 'De 3 jours', courte: 'Courte', longue: 'Longue', bouc: 'Bouc', moustache: 'Moustache'}}
+const DETS = {taches: 'Taches', grain: 'Grain', joues: 'Joues roses', liner: 'Eye-liner'}, ONGL = [['corps', 'Corps'], ['hair', 'Cheveux'], ['face', 'Visage'], ['barbe', 'Barbe'], ['tenue', 'Tenue']], SOUS = [['vis', 'Forme'], ['oeil', 'Yeux'], ['sourcil', 'Sourcils'], ['nez', 'Nez'], ['bouche', 'Bouche'], ['det', 'Détails']], LOOKS = new Set(['skin', 'hair', 'hc', 'iris', 'levres', 'det', ...Object.keys(TRAITS)])
+let ongl = 'hair', sous = 'vis'
+const persIn = (l, app) => {
+ const sx = l.sex === 'f' ? 'f' : 'm', on = ongl === 'barbe' && sx === 'f' || ongl === 'tenue' && !app ? 'hair' : ongl, b = (k, v, a, t, x = '') => `<button data-p="${k}" data-v="${v}" aria-pressed="${a}"${x}>${t}</button>`, co = (k, L, v, n) => `<div class="pc" role="group" aria-label="${n}">${L.map(([a, c], i) => b(k, a, v === a, '', ` style="background:${c}" aria-label="${n} ${i + 1}"`)).join('')}</div>`, im = (n, t) => {const i = GRIS.indexOf(n); return `<i class="gr" style="background-image:url(img/gris-${sx}.webp);background-position:${-88 * (i % 8)}px ${-96 * Math.floor(i / 8)}px"></i>` + (t ? `<span>${t}</span>` : '')}, pl = k => `<div class="pi pt" data-s="${k}">${Object.entries(TRAITS[k]).map(([v, t]) => b(k, v, (l[k] || '') === v, im(k + '-' + (v || '0'), t))).join('')}</div>`
+ const R = {corps: () => (app ? `<div class="pi pt" data-s="sex">${[['m', 'Homme'], ['f', 'Femme']].map(([k, n]) => `<button data-k="sex" data-v="${k}" aria-pressed="${sx === k}">${im('sex-' + k, n)}</button>`).join('')}</div>` : '') + co('skin', SKINS.map(c => [c, c]), l.skin, 'Peau'), tenue: () => {const L = level(), w = worn(L), wait = GIFT.filter(g => L < g[0]); return `<div class="pc" role="group" aria-label="T-shirt">${SHIRTS.map((c, i) => `<button data-k="shirt" data-v="${c}" style="background:${c}" aria-pressed="${l.shirt === c}" aria-label="T-shirt ${i + 1}"></button>`).join('')}</div><div class="pi" data-s="acc">${GIFT.filter(g => L >= g[0]).map(g => `<button data-acc="${g[1]}" aria-pressed="${w.includes(g[1])}" aria-label="${g[2]}">${im('acc-' + g[1])}</button>`).join('')}</div>${wait[0] ? `<p class="soft">Prochain : ${wait[0][2].toLowerCase()}, au niveau ${wait[0][0]}</p>` : ''}`}, hair: () => `<div class="pi" data-s="hair">${HAIRS[sx].map(h => b('hair', h, (l.hair || 'taper') === h, im('hair-' + h), ` aria-label="${HNAME[h]}"`)).join('')}</div>${l.hair === 'bald' ? '' : co('hc', HAIRC.map(c => [c, c]), l.hc || HAIRC[0], 'Couleur de cheveux')}`, oeil: () => pl('oeil') + co('iris', Object.entries(IRISC), l.iris || 'brun', 'Couleur des yeux'), bouche: () => pl('bouche') + `<div class="pc" role="group" aria-label="Rouge à lèvres">${Object.entries(LIPS).map(([v, [n, c]]) => b('levres', v, (l.levres || '') === v, '', ` style="background:${c || l.skin}" aria-label="${n}"`)).join('')}</div>`, det: () => `<div class="pi pt" data-s="det">${Object.entries(DETS).map(([v, t]) => b('det', v, (l.det || []).includes(v), im('det-' + v, t))).join('')}</div>`}
+ return `<div class="po" role="group" aria-label="Que veux-tu changer ?" data-s="on">${ONGL.filter(o => (sx === 'm' || o[0] !== 'barbe') && (app || o[0] !== 'tenue')).map(([k, t]) => b('on', k, on === k, t)).join('')}</div><div class="px">${on === 'face' ? `<div class="ps" data-s="so">${SOUS.map(([k, t]) => b('so', k, sous === k, t)).join('')}</div>${(R[sous] || (() => pl(sous)))()}` : (R[on] || (() => pl(on)))()}</div>`}
+const persF = () => ['face', 'barbe'].includes(ongl) ? ' data-face="1"' : ''
+// Un choix : on ne redessine que ce bloc, les rangees gardent leur place
+function persTap(t, l) {
+ const k = t.dataset.p, v = t.dataset.v, el = t.closest('.pers'); if (k === 'on') ongl = v; else if (k === 'so') sous = v; else if (k === 'det') {const s = new Set(l.det || []); s.has(v) ? s.delete(v) : s.add(v); l.det = [...s]} else if (LOOKS.has(k)) l[k] = v
+ const S = {}; for (const x of el.querySelectorAll('[data-s]')) S[x.dataset.s] = x.scrollLeft; el.innerHTML = persIn(l, !!el.closest('#app')); for (const x of el.querySelectorAll('[data-s]')) x.scrollLeft = S[x.dataset.s] || 0
+ const f = el.querySelector(`[data-p="${k}"][data-v="${v}"]`), r = f?.parentElement; if (r && r.scrollWidth > r.clientWidth) r.scrollTo({left: f.offsetLeft - (r.clientWidth - f.offsetWidth) / 2, behavior: 'smooth'}); f?.focus({preventScroll: true})
+ const c = el.closest('#intro')?.querySelector('.face') || document.getElementById('pface'); if (c) persF() ? c.dataset.face = 1 : delete c.dataset.face}
+const FREE = GIFT.filter(g => g[0] === 1)
+let ob = null, obRe = false, obWait = false, obBack = null, obDay = -1, obAlt = '', obN = 0, obP = null, obHold = 0
+const obDef = () => ({sex: '', age: 25, cm: 170, kg: 70, goal: '', lvl: -1, days: 3, place: '', pain: ''})
+const LIM = {age: [14, 90, 1], cm: [120, 220, 1], kg: [35, 220, 1]}
+const obLook = () => {const l = plan.look; window.muLook = {...l, fit: .5, acc: obRe ? worn(level()) : FREE.map(g => g[1]).filter(a => l.acc?.[a])}; window.muPaint?.()}
+const obFace = () => obN === 2 || obN === 3 || obN === 7
+const obSave = () => put('mu-ob', {o: ob, look: plan.look})
+function introOpen(re) {const s = plan.ob ? {o: copy(plan.ob)} : get('mu-ob', {}); obRe = !!re; obBack = re ? copy(plan.look) : null; ob = {...obDef(), ...(re ? {cm: plan.cm, kg: plan.kg} : {}), ...s.o}; if (re && plan.ob) ob.kg = plan.kg; if (s.look?.sex) {plan.look = s.look; window.muLook = {...s.look, fit: .5, acc: []}; window.muAvatar?.()} obN = re ? 1 : 0; if (re && plan.look.sex) ob.sex = plan.look.sex; if (re) quit(); $('intro').hidden = false; $('app').inert = $('nav').inert = true; if (ob.sex) obLook(); obDraw()}
+const obQuit = () => {muFilm.off(); $('intro').hidden = true; $('intro').innerHTML = ''; ob = null; $('app').inert = $('nav').inert = false; lvl = null; lv(); paint()}
+// Le compte vient d'être lu : s'il contient déjà un programme, on le garde et on ferme l'intro
+const introSync = () => {obWait = false; if (!ob || obRe) return; if (plan.at) {obQuit(); if (!window.muSexOn) window.muAvatar?.(); draw(); tune()} else if (!obN) obDraw()}
+const obOk = () => [!obWait, !!ob.sex, true, true, true, !!ob.goal, ob.lvl >= 0 && !!ob.place, true][obN]
+const sws = (l, k, v, n) => `<div class="sw s${l.length}" role="group" aria-label="${n}">${l.map((c, i) => `<button data-o="${k}" data-v="${c}" style="background:${c}" aria-pressed="${v === c}" aria-label="${n} ${i + 1}"></button>`).join('')}</div>`
+const seg = (k, L) => `<div class="q">${L.map(([v, t]) => `<button data-o="${k}" data-v="${v}" aria-pressed="${String(ob[k]) === String(v)}">${t}</button>`).join('')}</div>`
+function obDraw(keepY) {
+ const el = $('intro'), l = plan.look, y = el.scrollTop, B = [obWait ? 'Un instant…' : 'Commencer', 'Continuer', 'Continuer', 'Continuer', 'Continuer', 'Continuer', 'Créer mon programme', 'Oui, c\'est parti'][obN]
+ const top = obN ? `<div class="st"><button class="ic" data-o="back" aria-label="Retour">${ic('back')}</button><i role="progressbar" aria-valuenow="${obN}" aria-valuemin="0" aria-valuemax="7" aria-label="Étape ${obN} sur 7"><b style="width:${obN / 7 * 100}%"></b></i></div>` : ''
+ const face = '<canvas data-hero="bust" class="face" role="img" aria-label="Ton personnage en 3D"></canvas>'
+ const body = [
+  () => `<div class="film" role="img" aria-label="Un homme et une femme s'entraînent dans une salle de sport"></div><h1 class="t w1">Ton corps.<br>Ton rythme.</h1><div class="bas mid"><p>Quelques questions, et l'app construit<br>des séances faites pour toi.</p></div>`,
+  () => `<h1 class="t">Tu es ?</h1><button class="who a" data-o="sex" data-v="m" aria-pressed="${ob.sex === 'm'}"><img src="img/homme.png" alt=""><b class="t">Homme</b></button><button class="who b" data-o="sex" data-v="f" aria-pressed="${ob.sex === 'f'}"><img src="img/femme.png" alt=""><b class="t">Femme</b></button><div class="fl"></div>`,
+  () => `<h1 class="t">Ton personnage</h1>${face.replace(' role', persF() + ' role')}<div class="fl hi"></div><div class="bas"><div class="pers">${persIn(l)}</div></div>`,
+  () => `<h1 class="t">Ton style</h1>${face}<div class="fl hi"></div><div class="bas"><h2>T-shirt</h2>${sws(SHIRTS, 'shirt', l.shirt, 'T-shirt')}<h2>Accessoires</h2><div class="pl">${FREE.map(g => `<button data-o="acc" data-v="${g[1]}" aria-pressed="${window.muLook.acc.includes(g[1])}">${g[2]}</button>`).join('')}<span>${ic('lock')}${GIFT.length - FREE.length} à débloquer</span></div></div>`,
+  () => `<h1 class="t">Tes mesures</h1><p class="soft">Pour régler les poids de départ et les calories.</p>${[['age', 'Âge', 'ans'], ['cm', 'Taille', 'cm'], ['kg', 'Poids', 'kg']].map(([k, a, u]) => `<div class="m"><label for="o-${k}">${a}<span><input class="t" id="o-${k}" data-i="${k}" inputmode="${k === 'kg' ? 'decimal' : 'numeric'}" maxlength="5" value="${fr(ob[k], 1)}"><small>${u}</small></span></label><button data-o="-" data-v="${k}" aria-label="${a}, moins">−</button><button data-o="+" data-v="${k}" aria-label="${a}, plus">+</button></div>`).join('')}<p class="soft">Reste appuyé pour aller plus vite. Tu pourras les changer quand tu veux.</p>`,
+  () => `<h1 class="t" style="margin-bottom:24px">Ton objectif</h1><div class="os">${Object.entries(GOALS).map(([k, [a, b]]) => `<button class="o" data-o="goal" data-v="${k}" aria-pressed="${ob.goal === k}"><b class="t">${a}</b><span>${b}</span></button>`).join('')}</div>`,
+  () => `<h1 class="t">Ton rythme</h1><h2>Ton niveau</h2>${seg('lvl', [[0, 'Je débute'], [1, 'Je connais'], [2, ob.sex === 'f' ? 'Confirmée' : 'Confirmé']])}<h2>Jours par semaine</h2>${seg('days', [2, 3, 4, 5, 6].map(n => [n, n]))}<h2>Où tu t'entraînes</h2>${seg('place', [['salle', 'Salle'], ['halt', 'Haltères'], ['rien', 'Sans matériel']])}<h2>Une douleur à protéger ?</h2>${seg('pain', [['', 'Aucune'], ['dos', 'Dos'], ['genoux', 'Genoux'], ['epaules', 'Épaules']])}<p class="soft">Problème de santé, grossesse ou longue pause : demande d'abord à ton médecin.</p>`,
+  () => `<h1 class="t w8">Ton coach<br>te propose</h1>${face}<div class="fl hi"></div><div class="bas">${J.map((j, i) => (i + today()) % 7).filter(i => act(obP.days[i])).map((i, n) => {const d = obP.days[i]; return `<button class="d" data-o="day" data-v="${i}" aria-expanded="${obDay === i}"${d.x.length ? '' : ' disabled'}><b class="t">${n ? J[i] : 'Aujourd\'hui'}</b><span><strong>${esc(d.f)}</strong>${d.x.length ? `${d.x.length} exercices, ${Math.round(estMin(d))} min` : `${d.c.m} min`}</span>${d.x.length ? ic('next') : ''}</button>${obDay === i ? obList(d, i) : ''}`}).join('')}<h2>C'est bien comme ça ?</h2><p class="no">Touche un jour pour voir ses exercices et les changer. Ou réponds ici, j'adapte tout.</p>${obAsk()}<h2>Pourquoi ce programme</h2>${obP.why.map(w => `<p>${esc(w)}</p>`).join('')}</div>`][obN]()
+ el.className = [0, 1, 2, 3, 7].includes(obN) ? 'v e' + obN : 'e' + obN; el.innerHTML = `<div>${top}${body}<button class="go" data-o="next"${obOk() ? '' : ' disabled'}>${B}</button></div>`; el.scrollTop = keepY ? y : 0; if (obN) muFilm.off(); else muFilm.on(el.querySelector('.film'))}
+// Remplaçants : même mouvement d'abord, puis même muscle, toujours possibles pour cette personne
+const obAlts = (id, d) => {const l = LIB.find(z => z[0] === id), A = LIB.filter(z => z[2] === l[2] && okX(z[0], ob) && !d.x.some(x => x.id === z[0])); return [...A.filter(z => z[9] === l[9]), ...A.filter(z => z[9] !== l[9])].sort((a, b) => ob.place === 'salle' ? HOME.rien.includes(a[0]) - HOME.rien.includes(b[0]) : 0).slice(0, 5)}
+const obList = (d, i) => `<div class="xs">${d.x.map(x => {const q = obP.src[i + '|' + x.id], on = obAlt === q; return `<div class="x"><span><strong>${esc(x.n)}</strong>${x.s} × ${x.r}${obP.st[x.id] ? `, ${kgT(obP.st[x.id])} kg` : ''}</span><button data-o="alt" data-v="${q}" aria-expanded="${on}" aria-label="Changer ${esc(x.n)}">Changer</button></div>${on ? `<div class="pl">${obAlts(x.id, d).map(z => `<button data-o="sw" data-v="${z[0]}">${esc(z[3])}</button>`).join('')}${d.x.length > 1 ? '<button data-o="sw" data-v="0">L\'enlever</button>' : ''}</div>` : ''}`}).join('')}<p>Puis ${d.c.m} min de ${esc(d.c.n.toLowerCase())}.</p></div>`
+const obAsk = () => {
+ const row = (t, k, v, L) => `<div class="as"><b>${t}</b><div class="q">${L.map(([a, n]) => `<button data-o="${k}" data-v="${a}" aria-pressed="${String(v) === String(a)}">${n}</button>`).join('')}</div></div>`, sk = (id, t, no) => row(t, 'can-' + id, +canDo(id, ob), [[1, 'Oui'], [0, no]]), up = ob.pain !== 'epaules'
+ return (up && ob.place === 'salle' ? sk('pull', 'Tu sais faire 5 tractions ?', 'Pas encore') + sk('dips', 'Et 5 dips ?', 'Pas encore') : '') + (up && ob.place !== 'salle' ? sk('push', 'Tu sais faire 5 pompes ?', 'Pas encore') : '') + row('Tu veux insister sur quoi ?', 'foc', ob.foc || '', [['', 'Équilibré'], ['bas', 'Fessiers, jambes'], ['haut', 'Haut du corps']]) + row('Durée des séances', 'short', ob.short || '', [['', 'Normale'], [1, 'Plus courte']])}
+function obStep(k, d) {const [a, b, s] = LIM[k]; ob[k] = Math.min(b, Math.max(a, Math.round((ob[k] + d * s) * 10) / 10)); const i = $('o-' + k); if (i) i.value = fr(ob[k], 1)}
+const obStop = () => {clearTimeout(obHold); obHold = 0}
+function obNext() {
+ if (!obOk()) return; if (obN === 6) {ob.sw = {}; obDay = -1; obAlt = ''; obP = program(ob)} if (obN === 7) return obEnd(); obN++; obSave(); if (obFace()) obLook(); obDraw(); $('intro').querySelector('h1')?.scrollIntoView?.({block: 'nearest'})
+ if (obN === 7) {setTimeout(() => window.muHop?.(), 500); son('win')}}
+function obEnd() {
+ const t = now0(), redo = obRe; const bk = copy({days: plan.days, ob: plan.ob || null, st: plan.st || null, born: plan.born || '', focus: plan.focus || '', co: plan.co || {}, look: obBack || plan.look}); if (redo) {freeze(); setKg(ob.kg)}
+ delete ob.sw; if (!redo && !ready) plan.nw = 1
+ Object.assign(plan, {days: copy(obP.days), st: obP.st, ob: {...ob}, kg: ob.kg, cm: ob.cm, born: t, focus: '', co: {}});
+ if (logs[t] && !full(logs[t])) {delete logs[t].p; save(t)} save('plan'); prefs.seen = 1; put('mu-prefs', prefs); put('mu-ob', {}); put('mu-ord', {})
+ obQuit(); if (redo) say('Nouveau programme enregistré', () => {Object.assign(plan, bk); save('plan'); paint()}); go('accueil'); draw(); tune()}
+$('intro').addEventListener('click', e => {
+ const q = e.target.closest('[data-p]'); if (q) {wake(); persTap(q, plan.look); if (q.dataset.p !== 'on' && q.dataset.p !== 'so') {obLook(); obSave()} return}
+ const b = e.target.closest('[data-o]'); if (!b || b.disabled) return; wake(); const k = b.dataset.o, v = b.dataset.v, l = plan.look
+ if (k === 'next') return obNext(); if (k === 'back') {if (obRe && obN === 1) {plan.look = obBack; return obQuit()} obN--; if (obFace()) obLook(); return obDraw()} if (k === '+' || k === '-') return
+ if (obN === 7) {
+  if (k === 'day') {obDay = obDay === +v ? -1 : +v; obAlt = ''} else if (k === 'alt') obAlt = obAlt === v ? '' : v
+  else {if (k === 'sw') {(ob.sw ||= {})[obAlt] = v === '0' ? 0 : v; obAlt = ''} else if (k.startsWith('can-')) ob.can = {...ob.can, [k.slice(4)]: !!+v}; else ob[k] = k === 'short' ? +v : v; if (k !== 'sw') {ob.sw = {}; obAlt = ''} obP = program(ob); obSave()}
+  return obDraw(true)}
+ if (k === 'sex') {if (ob.sex !== v) {ob.sex = v; plan.look = {skin: SKINS[4], shirt: SHIRTS[0], hc: HAIRC[0], hair: HAIRS[v][0], ...l, sex: v, acc: obRe ? {...l.acc} : {...Object.fromEntries(FREE.map(g => [g[1], 0])), ...l.acc}}; plan.look.hair = HAIRS[v][0]; if (v === 'f') plan.look.barbe = ''; ongl = 'hair'; obLook(); window.muAvatar?.()}}
+ else if (k === 'skin' || k === 'hair' || k === 'shirt') {l[k] = v; obLook()} else if (k === 'acc') {l.acc = l.acc || {}; l.acc[v] = window.muLook.acc.includes(v) ? 0 : 1; obLook()}
+ else ob[k] = k === 'lvl' || k === 'days' ? +v : v
+ for (const x of $('intro').querySelectorAll(`[data-o="${k}"]`)) x.setAttribute('aria-pressed', k === 'acc' ? window.muLook.acc.includes(x.dataset.v) : x === b); $('intro').querySelector('.go').disabled = !obOk(); obSave()})
+$('intro').addEventListener('pointerdown', e => {const b = e.target.closest('[data-o="+"],[data-o="-"]'); if (!b) return; e.preventDefault(); wake(); document.activeElement?.blur?.(); const d = b.dataset.o === '+' ? 1 : -1, k = b.dataset.v; let w = 400; obStep(k, d); const f = () => {obStep(k, d); w = Math.max(45, w * .72); obHold = setTimeout(f, w)}; obStop(); obHold = setTimeout(f, w)})
+$('intro').addEventListener('keydown', e => {const b = e.target.closest('[data-o="+"],[data-o="-"]'); if (b && (e.key === 'Enter' || e.key === ' ')) {e.preventDefault(); obStep(b.dataset.v, b.dataset.o === '+' ? 1 : -1)}})
+for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, obStop)
+$('intro').addEventListener('change', e => {const k = e.target.dataset.i; if (!k) return; const n = num(e.target.value); if (n > 0) ob[k] = k === 'kg' ? n : Math.round(n); obStep(k, 0)})
+$('intro').addEventListener('focusin', e => {if (e.target.dataset.i) e.target.select()})
+// Actions
+const cell = j => {const {D, b} = route(), k = key(D), x = dayK(k).x[b], l = mut(k), s = l.sets[x.id] = l.sets[x.id] || []; while (s.length <= j) s.push({k: '', r: '', d: false}); return {x, k, s: s[j]}}
+const live = () => {const k = key(route().D), C = dayK(k).c; $('qv').value = C.v.toFixed(1); $('qg').value = C.g; $('kcl').innerHTML = kcT(C, log(k).cardio)}
+const setq = (q, n) => {const k = key(route().D), c = dayK(k).c, l = logs[k], K = KIND[c.k], [a, b] = q === 'v' ? [K.lo, K.hi] : [0, 15]; if (Number.isFinite(n)) {const go = l && (l.cardio.sec || l.cardio.start); if (go) bank(l.cardio, c); c[q] = Math.min(b, Math.max(a, Math.round(n * 10) / 10)); if (q === 'g') c.g = Math.round(c.g); if (go && !own(k)) save(k); saveDay(k)} live()}
+const setKg = n => {if (n >= 35 && n <= 250 && n !== plan.kg) {const d = iso(new Date()); if (!plan.w.length) plan.w.push({d: '', kg: plan.kg}); const l = plan.w[plan.w.length - 1]; if (l.d === d) l.kg = n; else plan.w.push({d, kg: n}); plan.kg = n; save('plan')}}
+function cardio(i) {
+ if (!free(key(route().D))) return; wake(); const D = route().D, k = key(D), C = dayK(k).c, m = C.m * 60, was = pct(D), c = mut(k).cardio, old = {kc: undefined, rung: 0, ...c}, on = c.start; bank(c, C); c.sec = Math.round(c.sec); c.start = 0
+ cardK = k; if (i !== '0') logs[k].last = Date.now(); if (i === 'g' && !on) {tidy(k); c.start = Date.now()} if (i === '5') {c.kc += kpm(C) * 5; c.sec += 300; if (on) c.start = Date.now()} if (i === 'f' && c.sec < m) {c.kc += kpm(C) * (m - c.sec) / 60; c.sec = m}
+ if (i === '0') {c.sec = c.kc = c.rung = 0; say('Cardio remis à zéro', () => {Object.assign(c, old); save(k)})}
+ save(k); lv(); draw(); tune(); if (i === 'f') bravo(was); else if (i !== '0') news()}
+function check(j) {
+ if (!free(key(route().D))) return; wake(); const was = pct(route().D), c = cell(j); c.s.d = !c.s.d; late = false; if (!run) sel = null
+ if (c.s.d) {logs[c.k].last = Date.now(); if (!c.s.k) c.s.k = kgOf(c.x, j, c.k); const t = sb && fast ? 5 : Math.max(c.x.t, run ? 15 : 0); restEnd = t ? Date.now() + t * 1000 : 0} else restEnd = 0
+ save(c.k); lv(); draw(); restTick(); if (c.s.d) {bravo(was); $('s' + j)?.classList.add('pop')} else son('off')}
+// Reps vraiment faites (q = noté par l'utilisateur, le coach ne croit que ça)
+function reps(j, n) {
+ if (!free(key(route().D))) return
+ const c = cell(j); c.s.r = String(n); c.s.q = 1; save(c.k); lv(); const R = isRec(c.x.id, c.k, j); if (R) son('win')
+ if (run) return show(); draw(); if (R) up = `Nouveau record : ${perf(c.x.id, c.k, c.s)}. ` + up; news()}
+// Série guidée : décompte, écran « Série en cours », pause, puis série suivante
+let run = null
+const exOf = () => dayAt(run.D).x[run.b], repT = r => /[a-z]/i.test(r) ? r : r + ' reps'
+// Gardée sur l'appareil : après un rechargement, on retrouve la série ou la pause
+const keep = () => put('mu-run', run && run.p !== 'ready' && !run.pre ? {...run, k: key(run.D), rest: restEnd} : null)
+function serie() {
+ if (!free(key(route().D))) return
+ const {D, b} = route(), x = dayAt(D).x[b], l = x ? todo(x, key(D)) : []; if (!l.length) return quit(); up = ''
+ run = {D, b, id: x.id, j: l[0], last: l.length === 1, p: 'ready', t: 0, at: Date.now()}; kitchen(track(l[0], l.length === 1, b)); restEnd = 0; $('app').inert = $('nav').inert = true
+ show(); count(x.n, () => {setWarm(key(D), x.id, 9); run.p = 'work'; run.t = Date.now(); show(); tune(); if (!run.last) setTimeout(() => run?.p === 'work' && !mus && play('elan', .6), 900)}, run.last)}
+// Échauffement guidé : série légère, petite pause, puis la vraie série 1 avec son décompte
+function heat() {
+ if (!free(key(route().D))) return
+ const {D, b} = route(), x = dayAt(D).x[b], k = key(D), W = x ? warm(x, k) : [], w = warmed(k)[x?.id] || 0; if (!W[w]) return serie(); up = ''; late = false
+ run = {D, b, id: x.id, j: 0, last: false, p: 'warm', W, w, t: Date.now(), at: Date.now()}; kitchen(track(0, x.s === 1, b)); wake(); restEnd = 0; $('app').inert = $('nav').inert = true; show(); restTick(); tune()}
+// Écran d'effort : le personnage en grand, une phrase, un gros chiffre, un bouton
+const said = (x, n) => {const C = CUE[info(x)?.[0]]; return C ? '« ' + C[n % C.length] + ' »' : ''}
+const effort = (x, gh, title, say, big, sub, btns) => `<div><b class="t ghost" aria-hidden="true">${gh}</b>${canvas(find(x.n), 'full', x.n)}<div class="floor"></div><div class="row top"><b>${title}</b><button data-a="quit">Arrêter</button></div><div class="btm"><p class="say" id="cap">${say}</p><div class="row rep"><div style="flex:1"><b class="t${String(big).length > 6 ? ' long' : ''}">${big}</b><small>${sub}</small></div><b class="t" id="rw" role="timer">0:00</b></div>${btns}</div></div>`
+function showWarm(el, x) {
+ const w = run.W[run.w], N = run.W.length, on = run.p === 'warm', kg = kgOf(x, 0, key(run.D)), no = N > 1 ? ' ' + (run.w + (on ? 1 : 0)) : ''
+ el.innerHTML = on ? effort(x, run.w + 1, `${esc(x.n)}, série légère${no}`, said(x, 0), w.r, w.kg ? `reps à ${warmKg(w)}, sans forcer` : `reps, ${w.t.toLowerCase()}`, `<button class="go" data-a="warmOk" id="rb">${ic('check')}Terminer</button><button class="txt" data-a="cold" id="wc">Passer à la série 1</button>`)
+  : `<div><div class="mid"><h1>${w ? `Série légère${no} terminée` : 'Tu es chaud'}</h1><div class="huge" id="rw" role="timer"></div><button data-a="p15" id="wt">+15 s de pause</button><p style="margin-top:20px">Ensuite : <b>${w ? `série légère ${run.w + 1}, ${warmKg(w).toLowerCase()}` : `série 1 sur ${x.s}${kg ? ', ' + esc(kg) + ' kg' : ''}`}</b></p></div><div class="two"><button data-a="quit">Arrêter</button><button class="go" data-a="skip" id="rb">Avancer</button></div>${w ? '<button class="txt" data-a="cold" id="wc">Passer à la série 1</button>' : ''}</div>`}
+function show() {
+ if (run.pre) return showPre()
+ if (run.W) {const el = $('run'), f = document.activeElement?.id; el.hidden = false; el.className = ''; keep(); showWarm(el, exOf()); (f && el.querySelector('#' + CSS.escape(f)) || $('rb')).focus({preventScroll: true}); return runTick()}
+ const x = exOf(), k = key(run.D), j = run.j, kg = kgOf(x, j, k), el = $('run'), f = document.activeElement?.id; el.hidden = false; el.className = run.last && run.p !== 'rest' ? 'boss' : ''; keep()
+ if (run.p !== 'rest') {const c = coach(x, k), more = c.d > 0 && kg && !(log(k).sets[x.id] || []).some(s => s?.k), num1 = /^[\d\s-]+$/.test(x.r)
+  el.innerHTML = effort(x, j + 1, `${esc(x.n)}, ${run.last ? 'dernière série' : 'série ' + (j + 1)}`, run.last ? 'Boss final : donne tout !' : said(x, j), esc(x.r), `${num1 ? 'reps' : goal(x.r).t ? 'à tenir' : ''}${kg && kg !== '0' ? ' à ' + esc(kg) + ' kg' : ''}${more ? `, ${kgT(c.d)} kg de plus` : ''}`, `<button class="go" data-a="done" id="rb">${ic('check')}Série terminée</button>`)}
+ else {
+  const s = log(k).sets[x.id][j], n = todo(x, k), nx = nextB(), d = dayAt(run.D)
+  el.innerHTML = `<div><div class="mid"><h1${run.last ? ' class="bf"' : ''}>${run.last ? 'Boss vaincu !' : `Série ${j + 1} terminée`}</h1>${isRec(x.id, k, j) ? `<p class="rec">Nouveau record : ${esc(perf(x.id, k, s))}</p>` : ''}${up ? `<p class="rec">${esc(up)}</p>` : ''}<div class="huge" id="rw" role="timer"></div><button data-a="p15" id="wt">+15 s de pause</button><h3 style="margin:26px 0 12px">${howMany(x)}</h3>${chips(x, j, s)}<div class="stp kgs"><label for="wk">Poids (kg)</label><div><button data-kg="-1" id="wm" aria-label="Baisser le poids">−</button><input id="wk" data-w="k" inputmode="decimal" maxlength="6" value="${esc(s.k)}" placeholder="–"><button data-kg="1" id="wp" aria-label="Monter le poids">+</button></div></div><p style="margin-top:20px">Ensuite : <b>${n.length ? (n.length === 1 ? 'dernière série, boss final' : `série ${n[0] + 1} sur ${x.s}`) : esc(nx < d.x.length ? d.x[nx].n : noC(d, log(k)) ? 'séance finie' : d.c.n)}</b></p></div><div class="two"><button data-a="quit">Arrêter</button><button class="go" data-a="skip" id="rb">Avancer</button></div></div>`}
+ (f && el.querySelector('#' + CSS.escape(f)) || $('rb')).focus({preventScroll: true}); runTick()}
+// Prochain exercice pas fini : d'abord après celui-ci, sinon un exercice sauté, sinon le cardio
+const nextB = () => {const X = dayAt(run.D).x, k = key(run.D), f = i => todo(X[i], k).length > 0, all = X.map((_, i) => i); return all.find(i => i > run.b && f(i)) ?? all.find(f) ?? X.length}
+function onward() {
+ if (run.W) {late = false; if (!run.W[run.w]) return serie(); run.p = 'warm'; run.t = run.at = Date.now(); restEnd = 0; return show()}
+ if (todo(exOf(), key(run.D)).length) return serie(); const e = nextB(), D = dayAt(run.D), h = e >= D.x.length && noC(D, log(key(run.D))) ? 'accueil' : `exo-${run.D}-${e}`; quit(); go(h)}
+function quit() {if (!run) return; newMen(); if (run.p === 'rest') up = ''; run = null; mute(); keep(); late = false; stopCount(); kitchen(first1()); tune(); restEnd = 0; restTick(); $('run').hidden = true; $('run').innerHTML = ''; $('app').inert = $('nav').inert = false; draw(); news()}
+function resume() {
+ const r = get('mu-run', null); if (!r) return
+ sem(); off = Math.round((shift(new Date(r.k + 'T12:00'), -dow(r.k)) - monday()) / 6048e5) || 0
+ if (r.k !== key(r.D) || Date.now() - r.at > 18e5 || /rest/.test(r.p) && r.rest < Date.now() || dayAt(r.D).x[r.b]?.id !== r.id) {off = 0; return put('mu-run', null)}
+ const h = `exo-${r.D}-${r.b}`; run = r; restEnd = r.rest || 0; if (location.hash.slice(1) !== h) location.hash = h
+ $('hello').hidden = true; $('app').inert = $('nav').inert = true; draw(); show()}
+function runTick() {
+ if (!run) return; if (run.pre) return preTick(); const el = $('rw'); if (!el) return
+ if (run.p === 'work' || run.p === 'warm') {el.textContent = mmss((Date.now() - run.t) / 1000); cue()}
+ if (/rest/.test(run.p)) {el.textContent = mmss(Math.max(0, Math.ceil((restEnd - Date.now()) / 1000))); if (!restEnd && !late && !document.activeElement?.dataset.w) onward()}}
+const early = () => Date.now() - run.at < 600 // évite qu'un double appui saute la pause
+
+// Effacement : confirmé dans une fenêtre, puis annulable quelques secondes
+let yes = null, none = null
+function ask(t, p, ok, fn, no = 'Garder', other) {$('rsT').textContent = t; $('rsP').textContent = p; $('rsG').textContent = ok; $('rsK').textContent = no; $('rsG').style.background = other ? 'var(--v)' : '#c81e1e'; $('rsN').hidden = !other; yes = fn; none = other; $('rs').showModal()}
+const askWipe = all => {const o = {day: 'numeric', month: 'long'}; ask(all ? 'Tout remettre à zéro ?' : 'Effacer cette semaine ?', all ? 'Toutes tes séances seront effacées, avec ton XP, ton niveau, tes records et tes courbes. Ton programme, ton avatar et ton poids restent.' : `Les séries et le cardio du ${monday().toLocaleDateString('fr-FR', o)} au ${shift(monday(), 6).toLocaleDateString('fr-FR', o)} seront effacés. Les autres semaines restent.`, all ? 'Tout effacer' : 'Effacer', () => wipe(all))}
+function wipe(all) {
+ const a = iso(monday()), b = iso(shift(monday(), 6)), ks = Object.keys(logs).filter(k => all || k >= a && k <= b), old = JSON.stringify(ks.map(k => [k, logs[k]])), was = plan.wipe || 0, t = Date.now()
+ for (const k of ks) {logs[k] = blank(t); save(k)} if (all) {plan.wipe = t; save('plan')}
+ put('mu-warm', null); cardK = null; restEnd = 0; lvl = null; lv(); draw(); restTick(); tune()
+ say(all ? 'Tout est remis à zéro' : 'Semaine effacée', () => {if (all) {plan.wipe = was; save('plan')} for (const [k, l] of JSON.parse(old)) {logs[k] = l; save(k)}})}
+// Chrono oublié : au retour dans l'app, on demande au lieu de compter des heures en trop
+let asked = 0
+function forgot() {
+ const k = Object.keys(logs).find(k => logs[k].cardio.start); if (!k || run || cd || document.querySelector('dialog[open]')) return
+ const c = logs[k].cardio, C = dayK(k).c, s = secs(c); if (s < C.m * 60 + 600 || asked === c.start) return; asked = c.start
+ const end = () => {lv(); draw(); tune(); news()}
+ ask('Toujours en cardio ?', `Le chrono de ${J[dow(k)].toLowerCase()} affiche ${hm(s / 60)}, pour ${C.m} min prévues.`, `Compter ${C.m} min`, () => {halt(k); end()}, 'Je continue', () => {c.start = 0; save(k); end()})}
+document.addEventListener('visibilitychange', () => {if (!document.hidden) {tune(); forgot()}})
+$('rsG').onclick = () => {$('rs').close(); yes?.()}; $('rsN').onclick = () => {$('rs').close(); none?.()}
+
+const opt = s => J.map((j, i) => `<option value="${i}"${i === s ? ' selected' : ''}>${j} (${esc(plan.days[i].f)})</option>`).join('')
+const undoable = (t, k) => {const old = JSON.stringify(plan.days), p = k && logs[k]?.p ? JSON.stringify(logs[k].p) : ''; say(t, () => {plan.days = JSON.parse(old); save('plan'); if (k && logs[k]) {if (p) logs[k].p = JSON.parse(p); else delete logs[k].p; save(k)}})}
+// Change un jour du programme, et aussi la séance de cette semaine si elle a été changée à part
+const withDay = (i, fn) => {fn(plan.days[i]); const k = iso(shift(monday(), i)), p = logs[k]?.p; if (p?.o && k >= now0()) {fn(p); save(k)} save('plan')}
+// Exercices de remplacement : même famille d'abord, puis même muscle
+function alts(x, d) {
+ const l = info(x), has = new Set(d.x.map(z => info(z)?.[0])), A = LIB.filter(z => !has.has(z[0]) && okNow(z[0])); if (!l) return A
+ const a = A.filter(z => z[9] === l[9]), b = A.filter(z => z[9] !== l[9] && z[2] === l[2]); return l[2] === 'Jambes' && a.length ? a : [...a, ...b]}
+const A = {
+ redo() {introOpen(true)}, preGo, preNext() {if (run?.pre && !early()) preDone()}, preHold() {if (!run?.pre) return; if (run.hold) {run.end = Date.now() + run.hold; run.hold = 0} else run.hold = Math.max(1, run.end - Date.now()); preTick()},
+ preSkip() {const {r, D} = route(); setWarm(key(D), '_', 98); r === 'exo' ? draw() : go(nextOf(D))}, pos() {openSh('pos')}, snd() {openSh('snd')}, ord() {openSh('ord')},
+ begin: serie, heat, quit, cold() {if (run?.W && !early()) serie()},
+ warmOk() {if (run?.p !== 'warm' || early()) return; setWarm(key(run.D), run.id, ++run.w); mute(); run.p = 'wrest'; run.at = Date.now(); late = false; restEnd = Date.now() + (run.W[run.w] ? 45 : 60) * 1000; son('on'); show()}, more() {allR = !allR; draw()},
+ alt() {
+  const {D, b} = route(), k = key(D), d = dayK(k), x = d.x[b]; $('alT').textContent = 'Remplacer « ' + x.n + ' »'; $('alN').textContent = k === now0() ? 'Juste aujourd\'hui' : 'Juste ce jour-là'
+  $('alL').innerHTML = alts(x, d).map((l, i) => `<label><input type="radio" name="al" value="${l[0]}"${i ? '' : ' checked'}>${canvas(l[1], 'th', l[3], 1)}<span>${esc(l[3])}<small style="display:block">${l[2]}</small></span></label>`).join(''); $('al').showModal()},
+ back() {const k = key(route().D); undoable('Ton programme est remis', k); delete logs[k].p; save(k); draw()},
+ now() {
+  if (!late7(key(route().D))) return
+  const q = key(route().D), d = copy(dayK(q)), k = now0(); d.x = d.x.map(x => ({...x, s: x.s - setsOf(log(q), x)})).filter(x => x.s > 0); if (full(log(k))) return say('Ta séance du jour est déjà commencée', null)
+  mut(k); undoable('C\'est ta séance d\'aujourd\'hui', k); logs[k].p = {...d, o: 1}; save(k); sem(); off = 0; go('seance-' + today())},
+ prog() {
+  $('pgL').innerHTML = Object.keys(BEST).map(i => {const a = plan.days[i].x, b = bestOf(i), add = b.filter(x => !a.some(y => y.id === x.id)), del = a.filter(x => !b.some(y => y.id === x.id)); return `<div class="card"><b>${J[i]}</b>${add.map(x => `<span class="ok">+ ${esc(x.n)}</span>`).join('')}${del.map(x => `<span class="soft">− ${esc(x.n)}</span>`).join('')}${add.length || del.length ? '' : '<span class="soft">Rien ne change</span>'}</div>`}).join(''); $('pg').showModal()},
+ wipeW() {askWipe(false)}, wipeA() {askWipe(true)},
+ done() {if (run?.p !== 'work') return; const c = cell(run.j), k = kgOf(c.x, run.j, c.k); if (k) c.s.k = k; run.p = 'rest'; run.at = Date.now(); mute(); tune(); check(run.j); show()},
+ skip() {if (run && !early()) onward()}, p15() {restEnd = Math.max(restEnd, Date.now()) + 15000; late = false; keep(); runTick()},
+ menu() {prefs.menu = prefs.menu === false; put('mu-prefs', prefs); if (prefs.menu) {wake(); kitchen(first1())} draw(); tune()},
+ dev() {prefs.dev = !prefs.dev; put('mu-prefs', prefs); if (!prefs.dev) sbOff(); draw(); devTick()},
+ sound() {prefs.sound = !prefs.sound; put('mu-prefs', prefs); if (!prefs.sound) mute(); draw(); son('on'); tune()},
+ voice() {prefs.voice = prefs.voice === false; put('mu-prefs', prefs); draw(); if (vox()) coachSay('Je te guide pendant tes séries')
+  else mute()},
+ mus() {prefs.music = prefs.music === false; put('mu-prefs', prefs); const R = route(); if (R.r === 'exo' && $('ct')) cardK = key(R.D); if (prefs.music) kitchen(first1()); draw(); tune()}, still() {prefs.still = !prefs.still; put('mu-prefs', prefs); window.muStill = prefs.still; draw()},
+ prev() {off = Math.max(minOff(), off - 1); draw()}, next() {off = Math.min(1, off + 1); draw()}, add() {edit('new')},
+ make() {const r = plan.days.findIndex(d => !d.x.length); $('mn').value = ''; $('md').innerHTML = opt(r < 0 ? 0 : r); $('mp').innerHTML = LIB.map(l => `<label><input type="checkbox" id="m-${l[0]}" value="${l[0]}">${esc(l[3])}</label>`).join(''); $('mk').showModal()}}
+function openLib(id) {const l = LIB.find(l => l[0] === id); if (!l) return; libid = id; $('ln').textContent = l[3]; $('lt').textContent = `${l[4]} × ${l[5]}, repos ${l[6]} s.`; $('lp').innerHTML = posCard(POS[l[0]]); $('lc').dataset.demo = l[1]; $('ld').innerHTML = opt(today()); $('lb').showModal(); $('lb').scrollTop = 0}
+document.addEventListener('click', v => {
+ const t = v.target.closest('button,input,select'); if (!t) return; const d = t.dataset
+  if (d.p && t.closest('.pers')) {son('tap'); persTap(t, plan.look); if (d.p !== 'on' && d.p !== 'so') {save('plan'); paint()} return}
+ if (!d.c && d.a !== 'sound' && d.c2 !== 'f') son(d.go ? 'day' : 'tap')
+ if (t.classList.contains('shut')) t.closest('dialog').close()
+ else if (d.go) go(d.go); else if (d.a) A[d.a](); else if (d.e) edit(d.e === 'c' ? 'c' : +d.e); else if (d.c) check(+d.c); else if (d.c2) {const R = route(), c = log(key(R.D)).cardio; if (!free(key(R.D))) return; if (d.c2 === 'g' && !c.start && !c.sec) count(dayAt(R.D).c.n, () => cardio('g')); else cardio(d.c2)}
+ else if (d.q) setq(d.q, dayAt(route().D).c[d.q] + d.n * (d.q === 'v' ? .5 : 1)); else if (d.lib) openLib(d.lib); else if (d.per) {per = d.per; draw()}
+ else if (d.dv) DV[d.dv](); else if (d.dp) dvp(d.dp); else if (d.co) coDo(d.co, +d.cw); else if (d.cf !== undefined) {plan.focus = d.cf; save('plan'); draw()} else if (d.tr) {if (!prefs.sound) A.sound(); demo = demo?.n === d.tr ? null : {n: d.tr, end: Infinity}; if (demo) kitchen(d.tr); draw(); tune()}
+ else if (d.k) {const ch = d.k === 'sex' && (plan.look.sex || 'm') !== d.v; plan.look[d.k] = d.v; if (ch && !HAIRS[d.v].includes(plan.look.hair)) plan.look.hair = HAIRS[d.v][0]; if (ch && d.v === 'f') plan.look.barbe = ''; save('plan'); paint(); draw()}
+ else if (d.r) reps(+d.j, +d.r); else if (d.acc) {const a = plan.look.acc = plan.look.acc || {}; const w = worn(level()).includes(d.acc); if (BACK.includes(d.acc)) for (const g of BACK) if (level() >= GIFT.find(x => x[1] === g)[0]) a[g] = 0; a[d.acc] = w ? 0 : 1; save('plan'); paint(); draw()}
+ else if (d.kg) {if (!run && !free(key(route().D))) return; const j = run ? run.j : +d.j, c = cell(j), v = Math.max(0, (num(run ? c.s.k : kgOf(c.x, j, c.k)) || 0) + d.kg * inc(c.x)); c.s.k = v ? kgT(v) : run ? '' : '0'; save(c.k); lv(); run ? show() : draw()}
+ else if (d.sel) {const {D, b} = route(), h = `${D}-${b}`; sel = sel?.h === h && sel.j === +d.sel ? null : {h, j: +d.sel}; draw()}})
+$('app').addEventListener('input', v => {const t = v.target; if (t.dataset.s && free(key(route().D))) {const c = cell(+t.dataset.s); c.s[t.dataset.p] = t.value.trim(); if (t.dataset.p === 'r') {c.s.q = t.value.trim() ? 1 : 0; t.classList.remove('miss')} save(c.k)} if (t.id === 'q') {libq = t.value; $('lib').innerHTML = lib()} if (t.id === 'pn') {plan.name = t.value.trim(); save('plan')}})
+$('app').addEventListener('change', v => {
+ const i = v.target.id, n = num(v.target.value)
+ if (i === 'qv' || i === 'qg') setq(i[1], n); if (i === 'met') {met = v.target.value; chart()}
+ if (v.target.dataset.s && $('wmt')) {const {D, b} = route(), W = warmLeft(dayAt(D).x[b], key(D)); if (W.length) $('wmt').textContent = warmTxt(W)}
+ if (i === 'kg') {setKg(n); v.target.value = fr(plan.kg, 1)} if (i === 'cm') {if (n >= 100 && n <= 230) {plan.cm = Math.round(n); save('plan')} v.target.value = plan.cm}
+ if (i === 'gk') {if (n >= 35 && n <= 250) plan.goal = {kg: n, from: plan.kg}; else if (Number.isNaN(n)) plan.goal = null; save('plan'); v.target.value = plan.goal ? fr(plan.goal.kg, 1) : ''}
+ if (i === 'swap' && v.target.value !== '') {const a = route().D, b = +v.target.value; undoable('Séances échangées'); [plan.days[a], plan.days[b]] = [plan.days[b], plan.days[a]]; save('plan'); draw()}})
+$('run').addEventListener('input', v => {const p = v.target.dataset.w; if (p && run) {const c = cell(run.j); c.s[p] = v.target.value.trim(); save(c.k)}})
+$('r15').onclick = () => {restEnd += 15000; restTick(); keep()}; $('rx').onclick = () => {restEnd = 0; restTick()}
+$('ub').onclick = () => {undoFn?.(); $('undo').hidden = true; lvl = null; lv(); draw(); tune()}
+$('start').onclick = () => {prefs.seen = 1; put('mu-prefs', prefs); $('hello').hidden = true}
+const F = ['en', 'es', 'er', 'et', 'em', 'ec', 'ek']
+function edit(a) {
+ const d = dayAt(route().D); if (!d) return; const c = a === 'c', x = c ? d.c : a === 'new' ? {n: '', s: 3, r: '10-12', t: 60, c: ''} : d.x[a]; if (!x) return; ed = a
+ $('dt').textContent = c ? 'Cardio' : a === 'new' ? 'Nouvel exercice' : 'Modifier l\'exercice'; $('exf').hidden = $('enf').hidden = c; $('cmf').hidden = $('ekf').hidden = !c; $('del').hidden = c || a === 'new'
+ const v = [x.n, x.s, x.r, x.t, x.m || 30, x.c, x.k || 'walk']; F.forEach((f, i) => $(f).value = v[i]); $('dlg').showModal()}
+$('f').onsubmit = v => {
+ v.preventDefault(); const q = key(route().D), d = dayK(q), n = (i, a, b, z) => Math.min(b, Math.max(a, Math.round(+$(i).value || z)))
+ if (ed === 'c') {const k = $('ek').value, m = n('em', plan.ob ? 5 : 30, 180, plan.ob ? 20 : 30), l = logs[q]; if (l && (l.cardio.sec || l.cardio.start)) {bank(l.cardio, d.c); save(q)} if (k !== d.c.k) {if (d.f === d.c.n) d.f = KIND[k].n; Object.assign(d.c, mkc(k, m))} else Object.assign(d.c, {m, c: $('ec').value.trim()})}
+ else {const o = {n: $('en').value.trim(), s: n('es', 1, 10, 3), r: $('er').value.trim() || '10', t: n('et', 0, 600, 0), c: $('ec').value.trim()}; if (ed === 'new') {if (!d.x.length && d.f === 'Repos') d.f = 'Séance libre'; d.x.push({id: 'x' + Date.now(), ...o})} else Object.assign(d.x[ed], o)}
+ saveDay(q); $('dlg').close(); draw()}
+$('del').onclick = () => {const D = route().D, k = key(D), d = dayK(k); undoable(d.x[ed].n + ' supprimé', k); d.x.splice(ed, 1); if (!d.x.length) d.f = d.c.off ? 'Repos' : d.c.n; saveDay(k); $('dlg').close(); go('seance-' + D)}
+$('mf').onsubmit = v => {v.preventDefault(); const ids = [...document.querySelectorAll('#mp input:checked')].map(i => i.value), D = +$('md').value, d = plan.days[D]; if (!ids.length) {$('mp').querySelector('input').focus(); return} const k = iso(shift(monday(), D)); undoable('Entraînement créé', k); d.f = $('mn').value.trim(); d.x = pick(ids.join(' ')); if (logs[k]?.p?.o && k >= now0()) {delete logs[k].p; save(k)} save('plan'); $('mk').close(); go('seance-' + D)}
+$('lf').onsubmit = v => {v.preventDefault(); const D = +$('ld').value, d = plan.days[D], x = mkx(LIB.find(l => l[0] === libid)); if (d.x.some(z => z.id === x.id)) {$('lb').close(); say('Déjà dans cette séance', null); return} undoable('Ajouté à ' + J[D].toLowerCase(), iso(shift(monday(), D))); withDay(D, d => {if (d.x.some(z => z.id === x.id)) return; if (!d.x.length) d.f = 'Séance libre'; d.x.push({...x})}); $('lb').close(); draw()}
+// Remplacer un exercice, pour ce jour ou pour toujours. Les séries déjà faites de l'ancien restent
+$('alf').onsubmit = v => {
+ v.preventDefault(); const id = $('alf').querySelector('input:checked')?.value, always = v.submitter?.value === '1', {D, b} = route(), k = key(D); if (!id) return
+ const was = copy(dayK(k)), mine = own(k), x = was.x[b], n = setsOf(log(k), x), rest = Math.max(1, x.s - n), N = s => ({...mkx(LIB.find(l => l[0] === id)), s})
+ undoable(always ? 'Remplacé dans ton programme' : `Remplacé juste pour ${k === now0() ? 'aujourd\'hui' : 'ce jour'}`, k)
+ if (always) {const P = plan.days[dow(k)].x, i = P.findIndex(z => z.id === x.id); if (i >= 0 && !P.some(z => z.id === id)) P[i] = N(x.s); save('plan')}
+ if (!always || mine || n) {
+  const l = mut(k); if (n) {l.sets[x.id] = l.sets[x.id].filter(s => s?.d); x.s = n; was.x.splice(b + 1, 0, N(rest))} else was.x[b] = N(x.s)
+  l.p = {...was, o: 1}; save(k)}
+ $('al').close(); go(`exo-${D}-${n ? b + 1 : b}`)}
+$('pgf').onsubmit = v => {
+ v.preventDefault(); $('pg').close(); const t = now0(), i = today(), l = logs[t]
+ if (v.submitter?.value !== '1') {plan.pr = 1; save('plan'); return draw()}
+ undoable('Nouveau programme installé', t); if (l && full(l) && !l.p?.o && BEST[i]) {l.p = {...copy(plan.days[i]), o: 1}; save(t)} // la séance déjà commencée ne change pas
+ const S = START().days; for (const j in BEST) {const d = plan.days[j]; if (!d.x.length || S.some(z => z.f === d.f)) d.f = S[j].f; d.x = bestOf(j)}
+ const r = plan.days[2].c; if (r.k === 'run') r.c = 'Allure tranquille : tes jambes récupèrent de mardi. Tu dois pouvoir parler.'
+ plan.pr = 1; save('plan'); go('entrainements')}
+$('cq').onclick = () => {stopCount(); quit()}
+$('sh').addEventListener('click', v => {if (v.target.closest('#ordA')) {const X = dayK(ordK).x; ordL = ordAdv().x.map(x => X.indexOf(x)); ordT = 'Ordre du coach en place. Touche « C\'est bon » pour le garder.'; $('shB').innerHTML = ordHtml(); $('sh').querySelector('.shut').focus({preventScroll: true}); $('sh').scrollTop = 0; return}
+ const b = v.target.closest('[data-mv]'); if (!b) return; const o = +b.id.slice(2), i = ordL.indexOf(o); if (!ordMove(i, i + +b.dataset.mv)) return; $('shB').innerHTML = ordHtml(); const n = $(b.id); (n.disabled ? $((b.id[1] === 'u' ? 'od' : 'ou') + o) : n).focus({preventScroll: true})})
+$('sh').addEventListener('pointerdown', v => {const g = v.target.closest('.gr'); if (!g) return; v.preventDefault(); grab = {el: g.parentNode, y: v.clientY}; grab.el.classList.add('on')})
+addEventListener('pointermove', v => {if (!grab) return; const {el} = grab, B = $('ordB'), i = [...B.children].indexOf(el), p = el.previousElementSibling, n = el.nextElementSibling, h = el.offsetHeight; let dy = v.clientY - grab.y
+ if (dy < -h * .55 && p && ordMove(i, i - 1)) {el.after(p); grab.y -= h; dy += h} else if (dy > h * .55 && n && ordMove(i, i + 1)) {el.before(n); grab.y += h; dy -= h}
+ el.style.transform = `translateY(${dy}px)`; $('ordS').textContent = ordT.replace(/&#?\w+;/g, ' ') || $('ordS').textContent})
+for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => {if (grab) {grab = null; sheet()}})
+$('sh').addEventListener('close', () => {
+ grab = null; if (sh !== 'ord') return; sh = 'pos'; if (key(ordD) !== ordK || past(ordK)) return
+ const d = dayK(ordK), n = ordL.map(i => d.x[i]); if (n.length !== d.x.length || n.some(x => !x)) return
+ put('mu-ord', {...get('mu-ord', {}), [ordD]: ordSig(n)}); if (ordL.every((o, i) => o === i)) return draw()
+ undoable('Nouvel ordre enregistré', ordK); d.x = n; saveDay(ordK); draw()})
+addEventListener('hashchange', () => {demo = null; sel = null; const R = route(); if (run && R.r === 'exo' && R.D === run.D && R.b === run.b) return draw(); stopCount(); quit(); draw(); if (!inEx()) kitchen(first1()); tune()}); let rz; addEventListener('resize', () => {clearTimeout(rz); rz = setTimeout(chart, 150)})
+const boot = s => {
+ $('hello').hidden = true
+ if (s?.r !== undefined) {off = s.off; restEnd = s.rest; per = s.per; met = s.met; libq = s.q; if (s.r && !location.hash) location.hash = s.r}
+ freeze(); cardK = window.claude?.use ? Object.keys(logs).find(k => logs[k].cardio.start) || null : tidy() || null; draw(); lv(); resume(); setTimeout(forgot, 4000); if (plan.at) window.muAvatar?.(); else {obWait = !!window.claude?.use; introOpen(); setTimeout(() => {if (obWait) introSync()}, 6000)}
+ if (s?.d) {if (s.d === 'dlg') edit(s.ed); if (s.d === 'mk') A.make(); if (s.d === 'lb') openLib(s.id); for (const [i, x] of s.v || []) {const e = $(i); if (e) e.type === 'checkbox' ? e.checked = x : e.value = x}}
+ window.muCharge?.(s?.r !== undefined ? 'passe' : 'appli'); link(); setTimeout(() => kitchen(first1()), 2500)}
+const hot = window.claude?.hot
+hot?.snapshot?.(() => {const d = document.querySelector('dialog[open]'); return {r: location.hash.slice(1), off, rest: restEnd, per, met, q: libq, d: d?.id, ed, id: libid, v: d ? [...d.querySelectorAll('input,select')].map(e => [e.id, e.type === 'checkbox' ? e.checked : e.value]) : null}})
+hot?.ready ? hot.ready(boot) : boot(hot?.data)
+}
